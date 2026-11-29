@@ -1,4 +1,5 @@
-import {svbGuardStatus} from './svb-guard-window.js?v=288';
+import {svbGuardStatus} from './svb-guard-window.js?v=289';
+import {rememberDailyReminderReceipt} from './checklist-daily-reminder.js?v=289';
 
 export const CHECKLIST_PENDING_PREFIX = 'cma_checklist_pending_v1:';
 export const CHECKLIST_PENDING_EVENT = 'cma:checklist-pending-changed';
@@ -52,6 +53,8 @@ export function failChecklistAttempt(storage,attempt,error) {
 export function confirmChecklistAttempt(storage,attempt,receivedAt) {
   if(!receivedAt||!Number.isFinite(Date.parse(receivedAt)))throw new Error('CHECKLIST_CONFIRMATION_MISSING');
   if(!attempt||readChecklistPending(storage,attempt)?.attemptId!==attempt.attemptId)return false;
+  // Optional reminder metadata only; its storage must never fail a real submit.
+  try{rememberDailyReminderReceipt(storage,attempt,receivedAt);}catch{}
   storage.removeItem(checklistPendingKey(attempt));changed();return true;
 }
 export function checklistPendingLabel(row) {

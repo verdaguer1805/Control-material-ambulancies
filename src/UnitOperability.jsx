@@ -104,7 +104,9 @@ export default function UnitOperability({lot,unit,authorized,service,initialVehi
   const tone=pending.length?'pending':active?'down':verified?'up':'unknown';
   const label=pending.length?(active?'Inoperatividad pendiente de confirmar':'Recuperación pendiente de confirmar'):active?'Inoperativa':verified?'Operativa':'Estado sin verificar';
   const vehicles=record.confirmed?.vehicles||[];
-  return <div className="unit-operability">
+  // The optional checklist reminder must also wait after the form closes,
+  // until this critical communication is confirmed (including offline retries).
+  return <div className="unit-operability" data-unit-operability-active={dialog||busy||pending.length>0?'true':undefined}>
     <button type="button" className={`unit-status unit-status-${tone}`} onClick={openAction} disabled={busy} aria-label={`${unit} · ${label}`}><strong>{unit}</strong><span>{label}</span></button>
     {active&&<small>Vehículo {active.vehicle} · Desde {operabilityTime(active.started_at)}</small>}
     {!verified&&record.confirmed&&<small>Último estado guardado · Pendiente de verificar conexión</small>}

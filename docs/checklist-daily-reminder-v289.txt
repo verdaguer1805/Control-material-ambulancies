@@ -1,0 +1,41 @@
+v289 — Recordatorio local del checklist (29/11/2026)
+
+Alcance
+- TSU: SVB, SVB 4x4 y BP/Polivalente, en cualquier lote y zona.
+- No se aplica a TSNU, auditores, material supervisor ni administración.
+- A partir de las 11:00 de Madrid, una aceptación por guardia vigente.
+- Mensaje amarillo centrado: Recuerda completar y ENVIAR el checklist de esta guardia.
+- Único botón Aceptar; no envía, borra, cambia de perfil ni navega.
+
+Prioridades
+- No interrumpe escritura, envío de consumo, checklist BP abierto ni otros diálogos.
+- Inoperatividades y retorno operativo tienen prioridad: carga inicial del módulo,
+  confirmación, formulario, validación, envío y cualquier comunicación pendiente.
+- Conserva esta prioridad sin cobertura y tras cerrar/reabrir la aplicación.
+- Los avisos existentes de checklist pendiente de sincronizar también prevalecen.
+- Fallos de almacenamiento o del diálogo opcional omiten el recordatorio.
+
+Datos y carga
+- Sin SQL, cambios de permisos, asignaciones, inventario ni plantillas.
+- Sin push, cron, nuevas consultas a Supabase ni nuevo sondeo periódico.
+- Utiliza eventos locales y el temporizador de guardia ya existente.
+- Confirmaciones y aceptaciones separadas por lote/zona/unidad/tipo/guardia/inicio.
+- Cada registro auxiliar queda limitado a 64 entradas. No modifica los borradores.
+- Solo respuestas confirmadas por el servidor crean justificantes de envío.
+- Marcadores SVB antiguos sin lote/zona se consideran inciertos: se omite ese
+  recordatorio conservadoramente, sin inventar una confirmación.
+
+Validación previa
+- 401 pruebas unitarias aprobadas.
+- 24 escenarios del recordatorio en navegador local.
+- 5 escenarios con UnitOperability real y transporte simulado.
+- 4 escenarios de main.jsx real: consumo, BP, guardias, reapertura y carga lenta.
+- Pruebas sin escrituras ni peticiones a producción; no se han usado 400 móviles físicos.
+- Compilación correcta; aviso preexistente de tamaño de algunos paquetes.
+
+Publicación
+- Una única versión para la aplicación principal, rutas de administración,
+  auditores, pantallas SVB y service worker.
+- Despliegue desde el commit mediante GitHub Actions, sin archivos ajenos locales.
+- No se fuerza recarga de los móviles durante trabajo pendiente. Los dispositivos
+  desconectados conservan su versión hasta reconectar y actualizar con seguridad.

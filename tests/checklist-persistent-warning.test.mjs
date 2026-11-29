@@ -30,7 +30,7 @@ test('all lots, zones, units, vehicles, guards and checklist families remain iso
  const s=memory();for(const field of ['lot','zone','unit','vehicle','guardCode','type'])beginChecklistAttempt(s,{...scope,[field]:'Other'});
  assert.equal(listChecklistPending(s,{lot:scope.lot,zone:scope.zone,unit:scope.unit}).length,3); // same unit scope, other vehicle/guard/type
  const row=beginChecklistAttempt(s,scope);confirmChecklistAttempt(s,row,'2026-11-26T12:00:00Z');
- assert.equal(s.length,6);
+ assert.equal(listChecklistPending(s,{}).length,6); // scoped reminder receipt is separate from pending attempts
  assert.equal(listChecklistPending(s,{...scope,type:'SVB'}).length,2);
 });
 test('guard expiry preserves warning and identity instead of moving it to a new guard',()=>{
