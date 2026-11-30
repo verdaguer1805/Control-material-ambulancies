@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import XLSX from "xlsx-js-style";
-import { DEFAULT_STOCK_LOT, getWarehouseScope, canAccessWarehouseScope } from "../src/warehouse-config.mjs";
+import { DEFAULT_STOCK_LOT, getWarehouseScope, canAccessWarehouseScope, canManageWarehouseMinimums, WAREHOUSE_DEPLOYMENTS } from "../src/warehouse-config.mjs";
 import {replenishmentGroups,boundedReplenishment} from '../src/replenishment.mjs';
 
 const source = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
@@ -23,7 +23,7 @@ function harness(scope, options = {}) {
     STOCK_DEMO_MATERIALS:['Test'],stockDemoLot:scope?.lot,stockDemoZone:scope?.zone,
     materialVisibilityFromRows:()=>({Test:true}),DEFAULT_MATERIAL_VISIBILITY:{Test:true},
     setMaterialVisibility:()=>{},saveMaterialVisibility:()=>{},localStorage:{},
-    stockScope: scope, stockScopeAllowed: !!scope,
+    stockScope: scope, stockScopeAllowed: !!scope, adminCanManageMinimums: true,
     STOCK_DEMO_CENTRAL: scope?.centralLabel, STOCK_REMOTE_IDS: scope?.remoteIds || {},
     STOCK_DEMO_LOCATIONS: scope?.locations || [], MATERIALS: ["Test"],
     stockRemoteLoaded: true, stockRemoteLoading: false, stockLoadSequence: { current: 0 },
@@ -228,4 +228,34 @@ test("minimum quantities and central safety keep separate RPCs in selected scope
   await h.context.saveStockMinimums();
   assert.equal(h.calls[1].name, "set_inventory_minimums_optimistic");
   assert.equal(h.calls[1].args.p_warehouse_id, figueres.warehouseIds[1]);
+});
+
+test('supervisors manage minimums in their scope without gaining owner or cross-zone powers',()=>{
+ for(const deployment of WAREHOUSE_DEPLOYMENTS){
+  const scope=getWarehouseScope(deployment.lot,deployment.zone);
+  assert.equal(canManageWarehouseMinimums({role:'supervisor',zone:scope.zone},scope),true);
+  assert.equal(canManageWarehouseMinimums({role:'supervisor',zone:scope.zone,lot:scope.lot},scope),true);
+  assert.equal(canManageWarehouseMinimums({role:'supervisor',zone:'Other zone'},scope),false);
+  assert.equal(canManageWarehouseMinimums({role:'supervisor',zone:scope.zone,lot:'Other lot'},scope),false);
+  for(const role of ['owner','logistics'])assert.equal(canManageWarehouseMinimums({role},scope),true);
+  for(const role of ['reports_viewer','auditor','unit','unknown'])assert.equal(canManageWarehouseMinimums({role,zone:scope.zone},scope),false);
+ }
+ assert.equal(canManageWarehouseMinimums(null,figueres),false);
+ assert.equal(canManageWarehouseMinimums({role:'owner'},null),false);
+ const deployments=[fixture('Lote prueba','Figueres','test_fig'),fixture('Otro lote','Figueres','other_fig')];
+ assert.equal(canManageWarehouseMinimums({role:'supervisor',zone:'Figueres'},figueres,deployments),false);
+ assert.equal(canManageWarehouseMinimums({role:'supervisor',zone:'Figueres',lot:'Lote prueba'},figueres,deployments),true);
+ assert.equal(canManageWarehouseMinimums({role:'supervisor',zone:'Figueres',lot:'Lote prueba'},otherLot,deployments),false);
+});
+
+test('minimum open/save paths reject unauthorized use even outside button visibility',async()=>{
+ const h=harness(figueres);
+ Object.assign(h.context,{adminCanManageMinimums:false,stockDemoLocation:figueres.locations[1]});
+ h.load('  async function openStockMinimumEditor()', '  async function exportStockInventory()');
+ await h.context.openStockMinimumEditor();await h.context.saveStockMinimums();
+ assert.equal(h.calls.length,0);
+ assert.match(source,/adminCanManageMinimums = canManageWarehouseMinimums\(adminAccess, stockScope\)/);
+ assert.match(source,/adminCanManageMinimums && stockDemoLocation/);
+ assert.match(source,/adminCanManageCodes = adminAccess\?\.role === "owner"/);
+ assert.match(source,/adminCanManageDevices = adminAccess\?\.role === "owner"/);
 });

@@ -1,0 +1,21 @@
+v290 — Edición de mínimos para supervisión (30/11/2026)
+
+Supervisión puede abrir y guardar Editar mínimos en los almacenes de su zona/lote.
+Se conserva el funcionamiento existente: mínimo numérico en subalmacenes y margen
+de seguridad en el central. No cambia las fórmulas ni las existencias.
+
+El servidor valida sesión vigente, rol, almacén, zona y lote. Si una sesión antigua
+sin lote identifica una zona presente en varios lotes, se deniega la edición.
+Propietario/Zoraida y logística mantienen sus permisos anteriores. No se amplían
+permisos de códigos, dispositivos, consultas de informes ni perfiles móviles.
+
+Requiere sql/supervisor-minimums-v1.sql. El propietario confirmó los cuatro campos
+de preparación en true antes de autorizar esta publicación. La migración modifica
+solo los controles de permisos, conserva las funciones instaladas y es atómica.
+Se probó también con las seis definiciones exactas aportadas desde el servidor:
+acepta el formato compacto de los controles sin eliminar la protección de revisión.
+
+Validación local: pruebas de roles/ámbitos, interfaces reales con servidor simulado,
+base de datos aislada con funciones del repositorio y del diagnóstico, conflictos
+de edición, reejecución y reversión de errores. Sin operaciones de prueba en stock
+real ni cambios en checklists, guardias, auditorías o asignaciones de móviles.

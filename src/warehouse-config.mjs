@@ -59,3 +59,12 @@ export function canAccessWarehouseScope(access, scope) {
   return access?.role === "supervisor" && access.zone === scope.zone &&
     (!access.lot || access.lot === scope.lot);
 }
+
+export function canManageWarehouseMinimums(access, scope, deployments = WAREHOUSE_DEPLOYMENTS) {
+  if (!canAccessWarehouseScope(access, scope)) return false;
+  if (access.role !== 'supervisor' || access.lot) return true;
+  // Legacy supervisor sessions identify only a zone. Never infer a lot when
+  // the same zone name belongs to multiple enabled deployments.
+  const lots = new Set(deployments.filter(item => item.enabled && item.zone === access.zone).map(item => item.lot));
+  return lots.size === 1 && lots.has(scope.lot);
+}

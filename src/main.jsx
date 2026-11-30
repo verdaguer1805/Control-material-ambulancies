@@ -45,7 +45,7 @@ const VehicleAudit = React.lazy(() => import("./VehicleAudit.jsx"));
 import { createRoot } from "react-dom/client";
 import { saveAs } from "file-saver";
 import { jsPDF } from "jspdf";
-import { DEFAULT_STOCK_LOT, DEFAULT_STOCK_ZONE, getWarehouseScope, canAccessWarehouseScope } from "./warehouse-config.mjs";
+import { DEFAULT_STOCK_LOT, DEFAULT_STOCK_ZONE, getWarehouseScope, canAccessWarehouseScope, canManageWarehouseMinimums } from "./warehouse-config.mjs";
 import FALCK_PDF_LOGO from './assets/falck-symbol-2026.png?inline';
 import {
   UNITS,
@@ -1300,7 +1300,7 @@ function App() {
     const selected = svbAssignedGuard(localStorage.getItem(KEY.shift));
     if (!selected) return flash("No hay una guardia disponible para realizar el checklist");
     localStorage.setItem("cma_svb_checklist_context_v1", JSON.stringify({unit: displayUnit(assignedUnit), guardCode: selected.code, guardStartedAt: selected.start, guardEndsAt: selected.end, lot: assignedLot, zone: config.zone || unitZone(assignedUnit), checklist: "SVB", svbVariant: config.checklist}));
-    window.location.assign(new URL("./svb-zones.html?from=pwa-v289", window.location.href).href);
+    window.location.assign(new URL("./svb-zones.html?from=pwa-v290", window.location.href).href);
   }
   async function loadSystemStatus() {
     if(!canReadSystemStatus(adminAccess))return;
@@ -2215,7 +2215,7 @@ function App() {
     }
   }
   async function openStockMinimumEditor() {
-    if (!stockScopeAllowed || !stockRemoteLoaded || stockRemoteLoading || !STOCK_REMOTE_IDS[stockDemoLocation]) return;
+    if (!adminCanManageMinimums || !stockScopeAllowed || !stockRemoteLoaded || stockRemoteLoading || !STOCK_REMOTE_IDS[stockDemoLocation]) return;
     const targetLocation = stockDemoLocation,
       targetId = STOCK_REMOTE_IDS[targetLocation],
       editingSafety = targetLocation === STOCK_DEMO_CENTRAL,
@@ -2236,7 +2236,7 @@ function App() {
     setStockMinimumOpen(true);
   }
   async function saveStockMinimums() {
-    if (!stockScopeAllowed || !STOCK_REMOTE_IDS[stockDemoLocation]) return;
+    if (!adminCanManageMinimums || !stockScopeAllowed || !STOCK_REMOTE_IDS[stockDemoLocation]) return;
     const editingSafety = stockDemoLocation === STOCK_DEMO_CENTRAL;
     const invalid = Object.values(stockMinimumDrafts).some((value) => {
       const quantity = Number(value);
@@ -2274,6 +2274,10 @@ function App() {
         setStockMinimumOpen(false);
         await loadRemoteStock();
         flash("Los mínimos han cambiado desde otro dispositivo. Datos actualizados: revisa antes de guardar.", 5000);
+      } else if (/ADMIN_MINIMUM_SCOPE_AMBIGUOUS/.test(String(error?.message || error))) {
+        flash("No se puede identificar un único lote para este permiso de supervisión. Avisa al propietario para revisar el acceso.", 7000);
+      } else if (/ADMIN_ROLE_ACCESS_DENIED|ADMIN_ACCESS_REQUIRED|ADMIN_ZONE_ACCESS_DENIED|WAREHOUSE_ACCESS_DENIED|ADMIN_MINIMUM_ACCESS_DENIED/.test(String(error?.message || error))) {
+        flash("No tienes permiso para editar los mínimos de este almacén. Comprueba tu acceso y la zona seleccionada.", 7000);
       } else flash("No se han podido guardar los mínimos");
     }
   }
@@ -3485,7 +3489,7 @@ function App() {
     adminCanAccessAllZones = ["owner", "logistics"].includes(adminAccess?.role),
     adminCanManageCodes = adminAccess?.role === "owner",
     adminCanManageDevices = adminAccess?.role === "owner",
-    adminCanManageMinimums = ["owner", "logistics"].includes(adminAccess?.role),
+    adminCanManageMinimums = canManageWarehouseMinimums(adminAccess, stockScope),
     selectedCorrectionRecord = correctionRows.find((row) => row.id === correctionIncidentId) || null,
     selectedCorrectionMaterials = [...new Set([
       ...Object.keys(selectedCorrectionRecord?.materials || {}),
@@ -3510,7 +3514,7 @@ function App() {
     <div className="app">
       <header className="header">
         <div className="header-copy">
-          <h1>Control de material <span className="app-version">v289</span></h1>
+          <h1>Control de material <span className="app-version">v290</span></h1>
           <small>
             {mode === "admin" ? "Administración" : currentChecklistConfig.service === 'TSNU' ? "Checklist TSNU" : "Registro de consumo"}
           </small>
@@ -5349,13 +5353,13 @@ function App() {
 function MobileAppRouter(){
  const [role,setRole]=useState(()=>localStorage.getItem(AUDITOR_MODE_KEY));
  React.useEffect(()=>{const refresh=()=>setRole(localStorage.getItem(AUDITOR_MODE_KEY));window.addEventListener('cma-mobile-role-changed',refresh);return()=>window.removeEventListener('cma-mobile-role-changed',refresh);},[]);
- if(currentMode()==='worker'&&role==='auditor')return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v289" onLeave={()=>{localStorage.removeItem(AUDITOR_MODE_KEY);setRole(null);}}/></React.Suspense>;
+ if(currentMode()==='worker'&&role==='auditor')return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v290" onLeave={()=>{localStorage.removeItem(AUDITOR_MODE_KEY);setRole(null);}}/></React.Suspense>;
  return <App/>;
 }
-createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v289"/><MobileAppRouter /></>);
+createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v290"/><MobileAppRouter /></>);
 if ("serviceWorker" in navigator)
   addEventListener("load", () =>
-    navigator.serviceWorker.register("./sw.js?v=289", {
+    navigator.serviceWorker.register("./sw.js?v=290", {
       updateViaCache: "none",
     }),
   );
