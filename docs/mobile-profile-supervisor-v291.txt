@@ -1,0 +1,30 @@
+v291 - Confirmacio del consum de supervisio i un sol perfil operatiu
+
+Abast
+- Supervisio: resum centrat de tots els materials i quantitats abans de confirmar l'enviament, inclosos els ocults pel cercador.
+- Cancelar no envia ni esborra res. Es comproven de nou materials, unitat, lot i dia en confirmar.
+- Sense reinici a mitjanit: es conserva el funcionament anterior dels esborranys, enviaments, informes i inventari.
+- Canvi de perfil: triar auditor encara no modifica el perfil persistent. Es confirma l'estat del servidor abans de canviar la ruta local.
+- Unitat i auditor no poden activar-se alhora per a la mateixa identitat autenticada del mobil. Les sessions d'administracio son independents.
+- Una resposta perduda deixa una operacio recuperable; reobrir verifica el resultat sense duplicar el canvi ni esborrar treballs.
+- Treballs pendents, TSNU o inoperativitat oberta impedeixen un canvi que els deixaria desatesos.
+- Les regles no fixen un lot o zona. No es revoquen automaticament possibles conflictes antics.
+
+Servidor
+- sql/mobile-profile-transitions-v1.sql executat per l'usuari a Supabase el 01/12/2026.
+- Usuari confirma els quatre indicadors mobile_profile_*_ready=true.
+- Instal.lacio transaccional amb comprovacio de definicions, preservacio de funcions existents i proteccio d'accions concurrents per mobil.
+- Cap codi secret inclos al repositori ni als rebuts de transicio.
+
+Validacio local
+- npm run test:release: 431 proves superades.
+- tests/mobile-profile-transitions-db.mjs: 7 grups superats sobre PostgreSQL local PGlite, sense dades de produccio.
+- tests/browser/mobile-profile-router.mjs: 17 grups sobre la UI real amb servidor simulat; reobertura, resposta perduda, conflicte antic, treballs pendents, canvi de lot i persistencia entre dies.
+- tests/supervisor-consumption-review-browser.mjs: 4 grups; mobil estret, cancel.lacio, doble clic i alternativa si showModal no esta disponible.
+- Compilacio de produccio superada. Es manté l'avis preexistent sobre mida de bundles.
+- PGlite executa les consultes en serie: aquestes proves no son una prova de carrega real amb 400 connexions simultanies.
+- La proteccio identifica la instal.lacio per l'usuari autenticat; no identifica fisicament un aparell reinstal.lat amb una identitat nova.
+
+Publicacio
+- Una sola versio v291 per unitats, auditors, administracio i pantalles SVB.
+- No canvia les respostes ni les plantilles de checklists comencats.

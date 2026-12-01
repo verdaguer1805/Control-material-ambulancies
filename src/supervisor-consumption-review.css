@@ -1,0 +1,16 @@
+.supervisor-consumption-review{position:fixed;inset:0;margin:auto!important;width:min(430px,calc(100vw - 32px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:hidden;border:2px solid #0b5f73;color:#16323a;z-index:20001}
+.supervisor-consumption-review[open]{display:flex;flex-direction:column;gap:12px}
+.supervisor-consumption-review::backdrop,.supervisor-consumption-review-backdrop{background:rgba(0,0,0,.5)}
+.supervisor-consumption-review-backdrop{position:fixed;inset:0;z-index:20000}
+.supervisor-consumption-review header,.supervisor-consumption-review footer{flex:0 0 auto}
+.supervisor-consumption-review header p{margin:8px 0;overflow-wrap:anywhere;line-height:1.35}
+.supervisor-consumption-review h2{margin-bottom:10px;font-size:23px}
+.supervisor-consumption-review-scope{font-size:14px;color:#425b63}
+.supervisor-consumption-review-items{min-height:0;overflow-y:auto;overscroll-behavior:contain;flex:1 1 auto;border-block:1px solid #dce5e8}
+.supervisor-consumption-review-items ul{list-style:none;padding:0;margin:0}
+.supervisor-consumption-review-items li{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid #edf1f2}
+.supervisor-consumption-review-items li:last-child{border-bottom:0}
+.supervisor-consumption-review-items li span{overflow-wrap:anywhere;min-width:0}
+.supervisor-consumption-review-items li strong{flex:0 0 auto;min-width:38px;text-align:center;padding:4px 8px;border-radius:8px;background:#e7f0f2;font-size:19px;color:#0b5f73}
+.supervisor-consumption-review footer{display:grid;gap:10px;padding-top:4px}
+.supervisor-consumption-review footer button{min-height:48px}

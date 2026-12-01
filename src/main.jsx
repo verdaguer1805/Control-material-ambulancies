@@ -3,6 +3,7 @@ import AppUpdateNotice from './AppUpdateNotice.jsx';
 import ChecklistPendingNotice from './ChecklistPendingNotice.jsx';
 import ChecklistDailyReminder from './ChecklistDailyReminder.jsx';
 import ReplenishmentPanel from './ReplenishmentPanel.jsx';
+import SupervisorConsumptionReview from './SupervisorConsumptionReview.jsx';
 import {replenishmentGroups,boundedReplenishment} from './replenishment.mjs';
 import {isReportsOnlyAccess,canReadAllReportZones,adminAccessLabel,canCorrectConsumption,canReadSystemStatus,canReadInoperability} from './admin-report-access.mjs';
 import {canUnitDeclareInoperability} from './unit-operability.mjs';
@@ -20,7 +21,9 @@ import { isRecoverableGuardSyncError, syncPendingIndependently } from "./pending
 import { isolateGuardPending, recoverGuardPendingTransaction } from "./guard-pending-recovery.mjs";
 import { databaseCapacity } from "./database-capacity.mjs";
 import UnitSelector from "./UnitSelector.jsx";
-import {AUDITOR_MODE_KEY,auditorTransitionIssue,auditorReportRecords} from './auditor-client.mjs';
+import {AUDITOR_MODE_KEY,auditorReportRecords} from './auditor-client.mjs';
+import {unitProfileTransitionIssue,unsentSelectedMaterials,returnFromAuditorSetup,commitVerifiedAuditorRoute} from './mobile-profile-local.mjs';
+import {MOBILE_PROFILE_TRANSITION_KEY,readMobileProfileTransition} from './mobile-profile-transition.mjs';
 const AuditorPortal=React.lazy(()=>import('./AuditorPortal.jsx'));
 const AuditorManager=React.lazy(()=>import('./AuditorManager.jsx'));
 const UnitOperability=React.lazy(()=>import('./UnitOperability.jsx'));
@@ -251,6 +254,7 @@ function App() {
     [incidentConfirmed, setIncidentConfirmed] = useState(false),
     [search, setSearch] = useState(""),
     [quantities, setQuantities] = useState({}),
+    [supervisorReview,setSupervisorReview] = useState(null),
     [clock, setClock] = useState(nowParts()),
     [records, setRecords] = useState(getRecords()),
     [deviceAuth, setDeviceAuth] = useState({
@@ -485,9 +489,10 @@ function App() {
         if (!recovered)
           setDeviceAuth((current) => ({ ...current, checked: true }));
       });
-      return;
+      return () => { deviceAuthSequence.current++; };
     }
     refreshDeviceAuthorization(currentUnit);
+    return () => { deviceAuthSequence.current++; };
   }, [unit, lot, mode]);
   React.useEffect(() => {
     if (mode !== "worker" || !deviceAuth.verificationPending) return;
@@ -543,12 +548,14 @@ function App() {
       setInvalidIncidentOpen(true);
     };
   async function recoverTsnuAssignmentFromServer() {
+    const request = deviceAuthSequence.current;
     try {
       const session = await ensureAnonymousSession();
       const authorization = await supabase.rpc("get_device_authorization");
       if (authorization.error || authorization.data?.authorized !== true) return false;
       const remote = await supabase.rpc("get_my_tsnu_assignment");
       if (remote.error || !remote.data) return false;
+      if (request !== deviceAuthSequence.current) return false;
       const assignment = remote.data;
       if (!assignment.unit || !assignment.lot || !assignment.zone || !assignment.warehouse_id ||
           assignment.unit !== authorization.data.unit || assignment.lot !== authorization.data.lot)
@@ -635,13 +642,13 @@ function App() {
       }
       try {
         const cached = JSON.parse(localStorage.getItem(DEVICE_AUTH_CACHE) || "null");
-        const cachedMatches = cached?.authorized &&
-          cached?.unit === displayUnit(targetUnit);
+        const cachedMatches = cachedDeviceCanQueue(cached, displayUnit(targetUnit), targetLot);
         setDeviceAuth({
           checked: true,
           enforcement: true,
           authorized: Boolean(cachedMatches),
           unit: cached?.unit || "",
+          lot: cached?.lot || "",
           version: Number(cached?.version || 0),
         });
         return Boolean(cachedMatches);
@@ -887,10 +894,14 @@ function App() {
     setZoneOpen(true);
   }
   function chooseAuditorProfile(){
-    const issue=auditorTransitionIssue(localStorage,quantities);
+    if(consumptionOperationRef.current||deviceAuthLoading||syncing)return flash('Espera a que termine la operación en curso antes de cambiar de perfil.',5000);
+    const saved=getRecords().find(row=>row.unit===unit&&row.lot===lot&&row.id===incident&&row.synced);
+    const selected=isSupervisorMaterial(unit)?Object.values(quantities).some(Number):unsentSelectedMaterials(quantities,saved?aggregate(saved):{});
+    const issue=unitProfileTransitionIssue(localStorage,{selected});
     if(issue)return flash(issue,5000);
-    localStorage.setItem(AUDITOR_MODE_KEY,'auditor');
-    window.dispatchEvent(new Event('cma-mobile-role-changed'));
+    // Choosing an assistant is not granting a role. Cancel/reopen keeps the
+    // existing unit assignment until the server confirms the whole transition.
+    window.dispatchEvent(new CustomEvent('cma-mobile-role-changed',{detail:{intent:'auditor-setup'}}));
   }
   async function saveUnit() {
     let config;
@@ -1048,7 +1059,7 @@ function App() {
     setIncidentConfirmed(true);
     document.activeElement?.blur();
   }
-  async function submit(noMaterial = false) {
+  async function submit(noMaterial = false,supervisorConfirmation = null) {
     if(consumptionOperationRef.current) return flash('Espera: se está preparando o enviando el consumo');
     consumptionOperationRef.current=true;
     try {
@@ -1072,6 +1083,11 @@ function App() {
       return flash('Hay un consumo pendiente. Pulsa Sincronizar pendientes antes de enviar otro consumo.',5000);
     if (supervisor && !Object.keys(used).length)
       return flash('No hay material seleccionado; no es necesario enviar');
+    if(supervisor&&Object.keys(used).length&&(!supervisorConfirmation||supervisorConfirmation.unit!==currentUnit||supervisorConfirmation.lot!==supervisorDraftLot
+      ||supervisorConfirmation.guardCode!==id||unsentSelectedMaterials(used,supervisorConfirmation.materials))){
+      setSupervisorReview({unit:currentUnit,unitLabel:displayUnit(currentUnit),lot:supervisorDraftLot,guardCode:id,materials:{...used}});
+      return;
+    }
     const hasExistingConsumption = previousRecord && (previousRecord.serverIncidentId || !previousRecord.recoveredBaseline || Object.keys(aggregate(previousRecord)).length);
     if (!Object.keys(used).length && !noMaterial && !hasExistingConsumption)
       return flash("No hay material seleccionado; no es necesario enviar");
@@ -1300,7 +1316,7 @@ function App() {
     const selected = svbAssignedGuard(localStorage.getItem(KEY.shift));
     if (!selected) return flash("No hay una guardia disponible para realizar el checklist");
     localStorage.setItem("cma_svb_checklist_context_v1", JSON.stringify({unit: displayUnit(assignedUnit), guardCode: selected.code, guardStartedAt: selected.start, guardEndsAt: selected.end, lot: assignedLot, zone: config.zone || unitZone(assignedUnit), checklist: "SVB", svbVariant: config.checklist}));
-    window.location.assign(new URL("./svb-zones.html?from=pwa-v290", window.location.href).href);
+    window.location.assign(new URL("./svb-zones.html?from=pwa-v291", window.location.href).href);
   }
   async function loadSystemStatus() {
     if(!canReadSystemStatus(adminAccess))return;
@@ -3514,7 +3530,7 @@ function App() {
     <div className="app">
       <header className="header">
         <div className="header-copy">
-          <h1>Control de material <span className="app-version">v290</span></h1>
+          <h1>Control de material <span className="app-version">v291</span></h1>
           <small>
             {mode === "admin" ? "Administración" : currentChecklistConfig.service === 'TSNU' ? "Checklist TSNU" : "Registro de consumo"}
           </small>
@@ -4291,6 +4307,9 @@ function App() {
             </div>
           </div>
         )}
+        {supervisorReview&&<SupervisorConsumptionReview review={supervisorReview} labelMaterial={materialLabel}
+          onCancel={()=>setSupervisorReview(null)}
+          onConfirm={()=>{const confirmed=supervisorReview;setSupervisorReview(null);void submit(false,confirmed);}}/>}
         {zeroGuardOpen && (
           <div className="modal-backdrop">
             <div className="card export-modal">
@@ -5352,14 +5371,25 @@ function App() {
 }
 function MobileAppRouter(){
  const [role,setRole]=useState(()=>localStorage.getItem(AUDITOR_MODE_KEY));
- React.useEffect(()=>{const refresh=()=>setRole(localStorage.getItem(AUDITOR_MODE_KEY));window.addEventListener('cma-mobile-role-changed',refresh);return()=>window.removeEventListener('cma-mobile-role-changed',refresh);},[]);
- if(currentMode()==='worker'&&role==='auditor')return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v290" onLeave={()=>{localStorage.removeItem(AUDITOR_MODE_KEY);setRole(null);}}/></React.Suspense>;
+ const [setupIntent,setSetupIntent]=useState(false),[unresolved,setUnresolved]=useState(()=>!!readMobileProfileTransition(localStorage));
+ const [routeMode,setRouteMode]=useState(currentMode);
+ React.useEffect(()=>{
+  const refresh=event=>{if(event?.detail?.intent==='auditor-setup')setSetupIntent(true);setRole(localStorage.getItem(AUDITOR_MODE_KEY));setUnresolved(!!readMobileProfileTransition(localStorage));setRouteMode(currentMode());};
+  const storageChanged=event=>{if([AUDITOR_MODE_KEY,MOBILE_PROFILE_TRANSITION_KEY,null].includes(event.key))refresh();};
+  window.addEventListener('cma-mobile-role-changed',refresh);window.addEventListener('storage',storageChanged);window.addEventListener('hashchange',refresh);
+  return()=>{window.removeEventListener('cma-mobile-role-changed',refresh);window.removeEventListener('storage',storageChanged);window.removeEventListener('hashchange',refresh);};
+ },[]);
+ if(routeMode==='worker'&&(role==='auditor'||setupIntent||unresolved))return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v291" provisional={setupIntent||unresolved}
+  beforeAuthorize={()=>{const issue=unitProfileTransitionIssue(localStorage);if(issue)throw new Error(issue);}}
+  onCancelSetup={state=>{returnFromAuditorSetup(localStorage,state,{provisional:setupIntent,unresolved:!!readMobileProfileTransition(localStorage)});setSetupIntent(false);setUnresolved(false);setRole(localStorage.getItem(AUDITOR_MODE_KEY));}}
+  onAuthorized={profile=>{commitVerifiedAuditorRoute(localStorage,profile);setRole('auditor');setSetupIntent(false);setUnresolved(false);}}
+  onLeave={()=>{localStorage.removeItem(AUDITOR_MODE_KEY);setSetupIntent(false);setUnresolved(false);setRole(null);}}/></React.Suspense>;
  return <App/>;
 }
-createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v290"/><MobileAppRouter /></>);
+createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v291"/><MobileAppRouter /></>);
 if ("serviceWorker" in navigator)
   addEventListener("load", () =>
-    navigator.serviceWorker.register("./sw.js?v=290", {
+    navigator.serviceWorker.register("./sw.js?v=291", {
       updateViaCache: "none",
     }),
   );

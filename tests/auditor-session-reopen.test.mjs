@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {confirmedAuditorProfile,auditorNeedsSetup,auditorError} from '../src/auditor-client.mjs';
 import {AUDITOR_OFFLINE_KEY,readOfflineAuditor,rememberOfflineAuditor,auditorConnectionFailure,auditorSessionFailure,auditorAccessDenied} from '../src/auditor-offline.mjs';
+import {readMobileProfileTransition,forgetMobileProfileTransition,MOBILE_PROFILE_TRANSITION_KEY} from '../src/mobile-profile-transition.mjs';
 const source=fs.readFileSync(new URL('../src/AuditorPortal.jsx',import.meta.url),'utf8');
 const failure=source.slice(source.indexOf(' function verificationFailure('),source.indexOf(' useEffect(()=>{setupMode.current='));
 const verify=source.slice(source.indexOf(' async function verify(){'),source.indexOf(' useEffect(()=>{void verify();'));
@@ -49,4 +50,30 @@ test('actual revoked profile blocks review and upload while keeping pending draf
  assert.equal(h.state.Verified,false);assert.equal(h.state.CanReview,false);assert.equal(h.state.Setup,true);
  assert.equal(h.values.has(AUDITOR_OFFLINE_KEY),false);
  assert.equal(h.values.get('cma_supervisor_vehicle_audits_v1'),'KEEP DRAFT');
+});
+
+test('router adopts a profile only after coherent operational role and scope, and clears uncertainty only on success',async()=>{
+ for(const [role,revision,expectedCommits]of [['unit',1,0],['conflict',1,0],['auditor',2,0],['auditor',1,1]]){
+  const h=harness(),work={id:'keep-material-draft',revision:1,version:2,materials:{Gasas:2}};
+  const marker={version:1,request_id:'unknown-request',expected_snapshot:{opaque:1},target:{full_name:profile.full_name,lot:profile.lot,zone:profile.zone,warehouse_id:profile.warehouse_id}};
+  h.values.set(MOBILE_PROFILE_TRANSITION_KEY,JSON.stringify(marker));h.values.set('cma_auditor_material_draft_v1',JSON.stringify(work));
+  let commits=0;Object.assign(h.env,{
+   readAudits:()=>[],requireAuditScope:()=>{},simulation:false,
+   supabase:{auth:{getSession:async()=>({data:{session:null}})}},
+   readWork:()=>work,newWork:()=>{throw Error('MUST_KEEP_WORK');},currentWork:{current:work},
+   AUDITOR_WORK_KEY:'cma_auditor_material_draft_v1',sameAuditorMaterials:()=>false,
+   readMobileProfileTransition,forgetMobileProfileTransition,
+   setPending:()=>{},setMaterialNames:()=>{},setWork:()=>{},onAuthorized:()=>{commits++;},
+   call:async name=>{
+    if(name==='get_my_auditor_profile')return profile;
+    if(name==='get_my_mobile_profile_state')return {version:1,user_id:profile.user_id,role,auditor:{...profile,revision}};
+    if(name==='get_my_auditor_pending_audits'||name==='get_my_auditor_material_options')return [];
+    return null;
+   },
+  });
+  await h.verify();assert.equal(commits,expectedCommits);assert.equal(h.state.Verified,!!expectedCommits);
+  assert.equal(h.values.has(MOBILE_PROFILE_TRANSITION_KEY),!expectedCommits);
+  assert.equal(h.values.get('cma_auditor_material_draft_v1'),JSON.stringify(work));
+  assert.equal(h.values.get('cma_supervisor_vehicle_audits_v1'),'KEEP DRAFT');
+ }
 });

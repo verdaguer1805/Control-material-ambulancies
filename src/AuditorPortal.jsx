@@ -10,6 +10,7 @@ import {rememberRecoverySession,forgetRecoverySession} from './device-session-re
 import {AUDITOR_MODE_KEY,AUDITOR_WORK_KEY,confirmedAuditorProfile,auditorError,mapServerAuditorDraft,sameAuditorMaterials,auditorNeedsSetup,clearAuditorLocalProfile} from './auditor-client.mjs';
 import './auditor-portal.css';
 import {AUDITOR_OFFLINE_KEY,readOfflineAuditor,rememberOfflineAuditor,auditorConnectionFailure,auditorSessionFailure,auditorAccessDenied,requireAuditScope} from './auditor-offline.mjs';
+import {readMobileProfileTransition,rememberMobileProfileTransition,forgetMobileProfileTransition,definitiveProfileRejection} from './mobile-profile-transition.mjs';
 
 async function productionCall(name,args={}){
  if(navigator.onLine===false)throw new Error('AUDITOR_OFFLINE');
@@ -44,11 +45,22 @@ function AuditorProfileChangeDialog({profile,onCancel,onConfirm}){
   <button type="button" className="danger full" onClick={onConfirm}>Sí, cambiar perfil</button>
  </dialog>;
 }
-export default function AuditorPortal({onLeave,rpc=productionCall,storage:localStorage=window.localStorage,simulation=false,version='v290'}){
+function UnitToAuditorDialog({change,onCancel,onConfirm}){
+ const dialog=useRef(null);
+ useEffect(()=>{const node=dialog.current;if(!node.open)node.showModal();return()=>{if(node.open)node.close();};},[]);
+ return <dialog ref={dialog} className="auditor-notice-dialog" aria-labelledby="unit-auditor-change-title" onCancel={event=>{event.preventDefault();onCancel();}}>
+  <h2 id="unit-auditor-change-title">¿Cambiar de unidad a auditor?</h2>
+  <p>Este móvil dejará de estar autorizado para la unidad <strong>{change.state.unit.unit}</strong> · {change.state.unit.lot}.</p>
+  <p>Pasará a ser el móvil auditor de <strong>{change.target.full_name}</strong> · {change.target.lot} · {change.target.zone}. Se conservarán los registros enviados. No se cambiarán otros móviles.</p>
+  <button type="button" className="secondary full" autoFocus onClick={onCancel}>Cancelar</button>
+  <button type="button" className="primary full" onClick={onConfirm}>Sí, usar como auditor</button>
+ </dialog>;
+}
+export default function AuditorPortal({onLeave,onCancelSetup,beforeAuthorize,onAuthorized,provisional=false,rpc=productionCall,storage:localStorage=window.localStorage,simulation=false,version='v291'}){
  const call=rpc;
  const [cachedProfile]=useState(()=>readOfflineAuditor(localStorage));
  const [canReview,setCanReview]=useState(!!cachedProfile),[connectionNote,setConnectionNote]=useState(cachedProfile?'Revisión local disponible. Comprobando conexión para el envío...':'');
- const [closeUnitRequired,setCloseUnitRequired]=useState(false),[closeUnitConfirmed,setCloseUnitConfirmed]=useState(false);
+ const [unitSwitch,setUnitSwitch]=useState(null);
  const [leavePrompt,setLeavePrompt]=useState(false);
  const [profile,setProfile]=useState(null),[verified,setVerified]=useState(false),[loading,setLoading]=useState(true),[options,setOptions]=useState([]),[setup,setSetup]=useState(false),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[name,setName]=useState(''),[lot,setLot]=useState(''),[zone,setZone]=useState(''),[warehouse,setWarehouse]=useState(''),[code,setCode]=useState(''),[work,setWork]=useState(()=>readWork(localStorage)),[search,setSearch]=useState(''),[pending,setPending]=useState([]),[materialNames,setMaterialNames]=useState([]);
  const saveQueue=useRef(Promise.resolve()),currentWork=useRef(work),verifyRun=useRef(0),leaving=useRef(false),authorizing=useRef(false),setupMode=useRef(false);
@@ -87,7 +99,6 @@ export default function AuditorPortal({onLeave,rpc=productionCall,storage:localS
    // Server-confirmed profile can authorize local editing, not an upload.
    if(simulation){localStorage.setItem('cma_mobile_role_v1','auditor');localStorage.setItem('cma_unit',`Auditor · ${p.zone} · ${p.full_name}`);localStorage.setItem('cma_lot',p.lot);rememberAuthorizedIdentity(localStorage,p.user_id);}
    rememberOfflineAuditor(localStorage,p);setCanReview(true);
-   if(!simulation)void supabase.auth.getSession().then(({data})=>data.session&&rememberRecoverySession(data.session,localStorage)).catch(()=>{});
    const [remoteDrafts,remoteWork,names]=await Promise.all([call('get_my_auditor_pending_audits'),call('get_my_auditor_materials'),call('get_my_auditor_material_options')]);
    if(run!==verifyRun.current)return;
    setPending(remoteDrafts||[]);setMaterialNames(names||[]);
@@ -101,7 +112,21 @@ export default function AuditorPortal({onLeave,rpc=productionCall,storage:localS
    if(!local||local.revision!==p.revision)next=remoteWork?{id:remoteWork.id,revision:remoteWork.profile_revision,version:Number(remoteWork.edit_version),materials:remoteWork.materials}:newWork(p.revision);
    else if(remoteWork&&remoteWork.id===local.id&&Number(remoteWork.edit_version)>local.version)next={id:remoteWork.id,revision:p.revision,version:Number(remoteWork.edit_version),materials:remoteWork.materials};
    if(run!==verifyRun.current)return;
-   currentWork.current=next;setWork(next);localStorage.setItem(AUDITOR_WORK_KEY,JSON.stringify(next));setupMode.current=false;setSetup(false);setVerified(true);setConnectionNote('');setNotice('');return true;
+   currentWork.current=next;setWork(next);localStorage.setItem(AUDITOR_WORK_KEY,JSON.stringify(next));
+   // A successful read can recover a committed transition whose response was lost.
+   // The router commits only a fully verified profile, never a local role choice.
+   if(typeof onAuthorized==='function'){
+    const state=await call('get_my_mobile_profile_state');
+    if(run!==verifyRun.current)return;
+    if(state?.version!==1||state.role!=='auditor'||state.user_id!==p.user_id||state.auditor?.active!==true||
+      state.auditor.revision!==p.revision||['full_name','lot','zone','warehouse_id'].some(key=>state.auditor[key]!==p[key]))throw new Error('MOBILE_PROFILE_STATE_UNCONFIRMED');
+    if(await onAuthorized(p)===false)throw new Error('MOBILE_PROFILE_STATE_UNCONFIRMED');
+   }
+   if(run!==verifyRun.current)return;
+   // Save the session backup only after the new role/identity has been committed.
+   if(!simulation)void supabase.auth.getSession().then(({data})=>data.session&&rememberRecoverySession(data.session,localStorage)).catch(()=>{});
+   if(readMobileProfileTransition(localStorage))forgetMobileProfileTransition(localStorage);
+   setupMode.current=false;setSetup(false);setVerified(true);setConnectionNote('');setNotice('');return true;
   }catch(error){if(run===verifyRun.current)verificationFailure(error);}
   finally{if(run===verifyRun.current)setLoading(false);}
  }
@@ -119,32 +144,77 @@ export default function AuditorPortal({onLeave,rpc=productionCall,storage:localS
   try{setOptions(await call('get_auditor_warehouse_options'));}catch(error){setVerified(false);setNotice(auditorError(error));return;}
   setName(profile?.full_name||'');setLot(profile?.lot||'');setZone(profile?.zone||'');setWarehouse(profile?.warehouse_id||'');setCode('');setupMode.current=true;setSetup(true);setNotice('');
  }
- function cancelSetup(){
+ async function cancelSetup(){
   if(authorizing.current||leaving.current)return;
-  setCode('');setNotice('');setSetup(false);
+  setCode('');setNotice('');setUnitSwitch(null);
+  if(profile?.active!==true&&typeof onCancelSetup==='function'){
+   authorizing.current=true;setBusy(true);
+   try{
+    const unresolved=readMobileProfileTransition(localStorage);
+    const state=provisional&&!unresolved?null:await call('get_my_mobile_profile_state');
+    if(state&&(!state.user_id||!['unit','auditor','none'].includes(state.role)))throw new Error('MOBILE_PROFILE_CONFLICT');
+    if(state?.role==='auditor'){
+     if(!await verify())throw lastVerifyError.current||new Error('MOBILE_PROFILE_STATE_UNCONFIRMED');
+     return;
+    }
+    if(await onCancelSetup(state)!==false){if(unresolved)forgetMobileProfileTransition(localStorage);window.dispatchEvent(new Event('cma-mobile-role-changed'));}
+   }catch(error){setNotice(auditorError(error));}
+   finally{authorizing.current=false;setBusy(false);}
+   return;
+  }
+  setSetup(false);
   // Cancelling an assignment edit never grants or revokes access. Re-read the
   // existing active permission after a failed attempt; inactive recovery stays
   // paused so focus/reopen does not trap the user in the authorization dialog.
   setupMode.current=profile?.active!==true;
   if(profile?.active===true)void verify();
  }
- async function authorize(event){
-  event.preventDefault();if(authorizing.current||leaving.current)return;if(closeUnitRequired&&!closeUnitConfirmed){setNotice('Confirma el cierre de la guardia anterior antes de cambiar el perfil.');return;}authorizing.current=true;setBusy(true);setVerified(false);setNotice('Verificando la asignación con el servidor...');
+ async function authorize(event,confirmedSwitch=null){
+  event?.preventDefault();if(authorizing.current||leaving.current)return;authorizing.current=true;setBusy(true);setVerified(false);setUnitSwitch(null);setNotice('Verificando la asignación con el servidor...');
+  let mutationStarted=false,mutationResponseReceived=false;
   try{
    const expected={full_name:name.trim().replace(/\s+/g,' '),lot,zone,warehouse_id:warehouse};
    const recovering=canRecoverAuditor(profile,expected,readAudits(localStorage),currentWork.current);
    if(hasLocalPending()&&!recovering)throw new Error('AUDITOR_PENDING_WORK');
-   const result=await call('authorize_mobile_auditor',{p_code:code,p_full_name:expected.full_name,p_lot:lot,p_zone:zone,p_warehouse_id:warehouse,p_close_unit:closeUnitRequired&&closeUnitConfirmed});
+   if(readMobileProfileTransition(localStorage))throw new Error('MOBILE_PROFILE_TRANSITION_UNRESOLVED');
+   const state=confirmedSwitch?.state||await call('get_my_mobile_profile_state');
+   if(state?.version!==1||!state.user_id||!state.snapshot||!['unit','auditor','none'].includes(state.role))throw new Error('MOBILE_PROFILE_CONFLICT');
+   if(profile?.user_id&&state.user_id!==profile.user_id)throw new Error('LOCAL_AUTH_SESSION_MISSING');
+   if(state.role!=='auditor'&&beforeAuthorize){
+    try{const issue=await beforeAuthorize();if(issue){setNotice(String(issue));return;}}
+    catch(error){setNotice(String(error?.message||'No se han podido comprobar los trabajos pendientes. No se ha cambiado el perfil.'));return;}
+   }
+   if(state.role==='unit'){
+    if(state.can_switch_to_auditor!==true||!state.unit?.unit)throw new Error('MOBILE_UNIT_WORK_PENDING');
+    if(!confirmedSwitch){setNotice('');setUnitSwitch({state,target:expected});return;}
+    if(['full_name','lot','zone','warehouse_id'].some(key=>expected[key]!==confirmedSwitch.target[key]))throw new Error('MOBILE_PROFILE_CHANGED');
+   }else if(confirmedSwitch)throw new Error('MOBILE_PROFILE_CHANGED');
+   const transition=rememberMobileProfileTransition(localStorage,{request_id:crypto.randomUUID(),expected_snapshot:state.snapshot,target:expected});
+   window.dispatchEvent(new Event('cma-mobile-role-changed'));
+   mutationStarted=true;
+   const args={p_code:code,p_full_name:expected.full_name,p_lot:lot,p_zone:zone,p_warehouse_id:warehouse};
+   const result=state.role==='unit'
+    ?await call('switch_my_unit_to_auditor',{...args,p_request_id:transition.request_id,p_expected_snapshot:state.snapshot})
+    :await call('authorize_mobile_auditor',{...args,p_close_unit:false});
+   mutationResponseReceived=true;
    const confirmed=confirmedAuditorProfile(result,expected);if(!confirmed)throw new Error('AUDITOR_WAREHOUSE_MISMATCH');
+   if(confirmed.user_id!==state.user_id)throw new Error('LOCAL_AUTH_SESSION_MISSING');
    if(recovering&&(confirmed.user_id!==profile.user_id||confirmed.revision!==profile.revision))throw new Error('AUDITOR_RECOVERY_REVISION_MISMATCH');
    // Invalidate any focus/background verification started before authorization.
    verifyRun.current++;
-   if(!recovering){localStorage.removeItem(AUDITOR_WORK_KEY);localStorage.removeItem('cma_device_authorization_v1');localStorage.removeItem('cma_svb_checklist_context_v1');localStorage.removeItem('cma_tsnu_active_shift_v1');}
-   localStorage.setItem('cma_unit',`Auditor · ${confirmed.zone} · ${confirmed.full_name}`);localStorage.setItem('cma_lot',confirmed.lot);
-   if(!simulation){rememberAuthorizedIdentity(localStorage,confirmed.user_id);void supabase.auth.getSession().then(({data})=>data.session&&rememberRecoverySession(data.session,localStorage)).catch(()=>{});}
-   localStorage.setItem(AUDITOR_MODE_KEY,'auditor');profileNow.current=confirmed;setProfile(confirmed);setupMode.current=false;setSetup(false);setCode('');
+   // Keep the unit's saved work/configuration until the router has verified and
+   // committed the new role. A failed read or timeout must remain recoverable.
+   if(!onAuthorized){
+    localStorage.setItem('cma_unit',`Auditor · ${confirmed.zone} · ${confirmed.full_name}`);localStorage.setItem('cma_lot',confirmed.lot);
+    if(!simulation){rememberAuthorizedIdentity(localStorage,confirmed.user_id);void supabase.auth.getSession().then(({data})=>data.session&&rememberRecoverySession(data.session,localStorage)).catch(()=>{});}
+    localStorage.setItem(AUDITOR_MODE_KEY,'auditor');
+   }
+   profileNow.current=confirmed;setProfile(confirmed);setupMode.current=false;setSetup(false);setCode('');
    if(await verify())setNotice(simulation?'Simulación completada. Asignación ficticia validada; no se han enviado datos reales.':'Asignación y almacén confirmados por el servidor.');
-  }catch(error){if(String(error.message).includes('UNIT_SHIFT_MUST_BE_CLOSED'))setCloseUnitRequired(true);setNotice(auditorError(error));}finally{authorizing.current=false;setBusy(false);}
+  }catch(error){
+   if(mutationStarted&&!mutationResponseReceived&&definitiveProfileRejection(error)){try{forgetMobileProfileTransition(localStorage);window.dispatchEvent(new Event('cma-mobile-role-changed'));}catch{/* Keep the unresolved marker if local storage is unavailable. */}}
+   setNotice(auditorError(error));
+  }finally{authorizing.current=false;setBusy(false);}
  }
  function edit(material,delta){
   if(!verified||busy)return;
@@ -172,11 +242,14 @@ export default function AuditorPortal({onLeave,rpc=productionCall,storage:localS
  }
  function requestLeave(){
   if(leaving.current||authorizing.current||busy)return;
+  if(profile?.active!==true&&typeof onCancelSetup==='function'){void cancelSetup();return;}
+  if(readMobileProfileTransition(localStorage)){setNotice('Vuelve a verificar el cambio pendiente antes de cambiar de perfil. Los trabajos siguen guardados.');return;}
   if(hasLocalPending()||pending.length){setNotice('Termina y envía primero los trabajos pendientes.');return;}
   setLeavePrompt(true);
  }
  async function leave(){
   if(!leavePrompt||leaving.current||authorizing.current)return;
+  if(readMobileProfileTransition(localStorage)){setLeavePrompt(false);setNotice('Vuelve a verificar el cambio pendiente antes de cambiar de perfil. Los trabajos siguen guardados.');return;}
   if(hasLocalPending()||pending.length){setLeavePrompt(false);setNotice('Termina y envía primero los trabajos pendientes.');return;}
   leaving.current=true;verifyRun.current++;setBusy(true);setLeavePrompt(false);setNotice('Confirmando el cambio de perfil con el servidor...');
   try{
@@ -225,13 +298,13 @@ export default function AuditorPortal({onLeave,rpc=productionCall,storage:localS
  return <div className="app auditor-mobile"><header className="header"><div className="header-copy"><h1>Control de material <span className="app-version">{version}</span></h1><small>Auditorías y consumo de material</small>{profile&&<><div className="unit-header">{profile.full_name}</div><div>{profile.lot} · {profile.zone}</div><small>Referencia del móvil: {profile.user_id.slice(0,8)}</small></>}</div><img className="falck-header-logo" src="./falck-symbol-2026.png" alt="Falck"/></header><main>
   <div className="auditor-toolbar"><button className="secondary" disabled={busy||loading} onClick={openSetup}>Cambiar zona</button><button className="secondary" disabled={busy||loading} onClick={requestLeave}>Cambiar perfil</button></div>
   {leavePrompt&&<AuditorProfileChangeDialog profile={profile} onCancel={()=>setLeavePrompt(false)} onConfirm={leave}/>}
+  {unitSwitch&&<UnitToAuditorDialog change={unitSwitch} onCancel={()=>setUnitSwitch(null)} onConfirm={()=>void authorize(null,unitSwitch)}/>}
   {notice&&<AuditorNotice message={notice} busy={busy} onClose={()=>setNotice('')}/>}
   {connectionNote&&<p className="auditor-notice" role="status">{connectionNote}</p>}
   {simulation&&<div className="auditor-notice">SIMULACIÓN LOCAL · Datos ficticios. No envía datos, no autoriza móviles ni modifica estoc real. La confirmación real solo se habilitará tras instalar y verificar el SQL.</div>}
   {!loading&&!verified&&(!profile||setup)&&<button type="button" className="secondary full" disabled={busy} onClick={()=>{void verify();void call('get_auditor_warehouse_options').then(setOptions).catch(error=>setNotice(auditorError(error)));}}>Volver a verificar</button>}
-  {setup&&closeUnitRequired&&<label className="card"><input type="checkbox" checked={closeUnitConfirmed} onChange={e=>setCloseUnitConfirmed(e.target.checked)}/> Confirmo el cierre de la guardia anterior de este móvil. Si su checklist no se envió, seguirá como «No realizado»; no se marcará como completado.</label>}
   {loading?<div className="card">Verificando autorización y almacén...</div>:!setup&&profile&&<section className={`card auditor-confirmation ${verified?'confirmed':''}`} role="status"><strong>{verified?(simulation?'Simulación · Asignación validada del ejemplo':'✓ Almacén confirmado por el servidor'):'Almacén no verificado · Envío bloqueado'}</strong><p>{profile.warehouse_name||profile.warehouse_id}</p><small>{profile.lot} · {profile.zone}</small>{!verified&&<button className="secondary full" onClick={verify}>Volver a verificar</button>}</section>}
-  {setup&&<form className="card" onSubmit={authorize}><h2>{profile?.active===false?'Recuperar autorización del móvil':profile?'Cambiar asignación':'Configurar móvil auditor'}</h2><label>Nombre y apellidos<input required maxLength={100} value={name} onChange={e=>setName(e.target.value)} autoComplete="name"/></label><label>Lote<select required value={lot} onChange={e=>{setLot(e.target.value);setZone('');setWarehouse('');}}><option value="">Selecciona...</option>{[...new Set(options.map(w=>w.lot))].sort().map(l=><option key={l}>{l}</option>)}</select></label><label>Zona<select required value={zone} onChange={e=>{setZone(e.target.value);setWarehouse('');}}><option value="">Selecciona...</option>{[...new Set(options.filter(w=>w.lot===lot).map(w=>w.zone))].sort().map(z=><option key={z}>{z}</option>)}</select></label><label>Almacén de retirada de material<select required value={warehouse} onChange={e=>setWarehouse(e.target.value)}><option value="">Selecciona...</option>{options.filter(w=>w.lot===lot&&w.zone===zone).map(w=><option key={w.id} value={w.id}>{w.kind==='central'?'Central':'Subalmacén'} · {w.name}</option>)}</select></label><label>Código del propietario o supervisor de esta zona<input required type="password" value={code} autoComplete="off" onChange={e=>setCode(e.target.value)}/></label><p className="muted">El código autoriza solo este perfil. No abre administración ni sustituye otros móviles.</p><button disabled={busy} className="primary full">{busy?'Verificando...':'Autorizar y confirmar almacén'}</button>{profile&&<button type="button" disabled={busy} className="secondary full" onClick={cancelSetup}>Cancelar</button>}</form>}
+  {setup&&<form className="card" onSubmit={authorize}><h2>{profile?.active===false?'Recuperar autorización del móvil':profile?'Cambiar asignación':'Configurar móvil auditor'}</h2><label>Nombre y apellidos<input required maxLength={100} value={name} onChange={e=>setName(e.target.value)} autoComplete="name"/></label><label>Lote<select required value={lot} onChange={e=>{setLot(e.target.value);setZone('');setWarehouse('');}}><option value="">Selecciona...</option>{[...new Set(options.map(w=>w.lot))].sort().map(l=><option key={l}>{l}</option>)}</select></label><label>Zona<select required value={zone} onChange={e=>{setZone(e.target.value);setWarehouse('');}}><option value="">Selecciona...</option>{[...new Set(options.filter(w=>w.lot===lot).map(w=>w.zone))].sort().map(z=><option key={z}>{z}</option>)}</select></label><label>Almacén de retirada de material<select required value={warehouse} onChange={e=>setWarehouse(e.target.value)}><option value="">Selecciona...</option>{options.filter(w=>w.lot===lot&&w.zone===zone).map(w=><option key={w.id} value={w.id}>{w.kind==='central'?'Central':'Subalmacén'} · {w.name}</option>)}</select></label><label>Código del propietario o supervisor de esta zona<input required type="password" value={code} autoComplete="off" onChange={e=>setCode(e.target.value)}/></label><p className="muted">El código autoriza solo este perfil. No abre administración ni sustituye otros móviles.</p><button disabled={busy} className="primary full">{busy?'Verificando...':'Autorizar y confirmar almacén'}</button><button type="button" disabled={busy} className="secondary full" onClick={cancelSetup}>Cancelar</button></form>}
   {!setup&&profile&&<><VehicleAudit key={`${profile.user_id}:${profile.revision}`} supervisor={`Auditor · ${profile.zone} · ${profile.full_name}`} lot={profile.lot} zone={profile.zone} authorized={canReview} sendAuthorized={verified} auditorService={service} storageOverride={localStorage} onAlert={setNotice}/>
   <section className="card"><h2>Material retirado</h2><p>Se descontará de <strong>{profile.warehouse_name}</strong> al enviar y confirmar el consumo.</p><label>Buscar material<input value={search} onChange={e=>setSearch(e.target.value)}/></label>{(materialNames.length?materialNames:[]).filter(m=>MATERIALS.includes(m)&&materialDisplayName(m).toLowerCase().includes(search.toLowerCase())).map(m=><div className="material" key={m}><span>{materialDisplayName(m)}</span><div className="counter"><button disabled={!verified||busy} onClick={()=>edit(m,-1)}>−</button><span className="qty">{work?.materials?.[m]||0}</span><button disabled={!verified||busy} onClick={()=>edit(m,1)}>+</button></div></div>)}</section>
   <footer className="auditor-send-bar" aria-label="Envío de consumo de auditor"><button type="button" className="primary" disabled={!verified||busy||!Object.values(work?.materials||{}).some(Number)} onClick={send}>{busy?'Confirmando...':'Enviar consumo'}</button></footer></>}

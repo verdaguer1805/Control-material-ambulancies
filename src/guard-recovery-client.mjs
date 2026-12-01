@@ -40,6 +40,7 @@ export function guardSaveRequest(record, serverUnit, warehouse) {
 }
 export function recoveryErrorMessage(error) {
  const text=String(error?.message || error || '');
+ if(/MOBILE_AUDITOR_PROFILE_ACTIVE|MOBILE_PROFILE_CONFLICT/.test(text)) return 'Este móvil conserva un perfil auditor activo. Vuelve a ese perfil y utiliza Cambiar perfil antes de asignar una unidad. Los trabajos siguen guardados.';
  if(text.includes('MULTIPLE_ACTIVE_DEVICES')) return 'Hay más de un dispositivo activo para esta unidad. Revoca el anterior antes de continuar.';
  if(text.includes('LOCAL_PENDING_REQUIRES_REVIEW')) return 'Este dispositivo tiene consumos pendientes. No se han borrado: hay que revisarlos antes del cambio.';
  if(text.includes('DEVICE_NOT_AUTHORIZED')) return 'Dispositivo sin autorización vigente. Los consumos pendientes se conservan.';

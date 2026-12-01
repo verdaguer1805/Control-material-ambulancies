@@ -12,6 +12,7 @@ let materialDraft=savedServer?.materialDraft||null,offline=localStorage.getItem(
 async function fakeRpc(name,p={}){
  if(offline)throw new Error('LOCAL_SIMULATED_CONNECTION_FAILURE');
  if(name==='get_my_auditor_profile')return {...profile,verified:profile.active};
+ if(name==='get_my_mobile_profile_state')return {version:1,user_id:profile.user_id,role:profile.active?'auditor':'none',snapshot:{auditor:{revision:profile.revision,active:profile.active}},unit:null,auditor:profile,pending:{auditor_audits:audits.filter(a=>!a.submitted_at).length,auditor_materials:!!Object.values(materialDraft?.materials||{}).some(Number),open_tsnu:0,unit_server_work:0},can_switch_to_auditor:false};
  if(name==='get_auditor_warehouse_options')return warehouses;
  if(name==='get_my_auditor_material_options')return ['Gasas 20x20','Suero fisiológico 5 ml','Bolsas de vómito'];
  if(name==='get_my_auditor_materials')return materialDraft;
@@ -39,4 +40,4 @@ function Example(){
  const [connection,setConnection]=useState(!offline);
  return <><div style={{padding:8,background:'#fff4c3',textAlign:'center'}}><button onClick={resetExample}>Reiniciar solo el ejemplo local</button><button onClick={()=>{offline=!offline;localStorage.setItem(prefix+'offline',String(offline));setConnection(!offline);window.dispatchEvent(new Event(offline?'offline':'online'));}}>{connection?'Simular fallo de conexión':'Restablecer conexión simulada'}</button></div>{left?<section className="card"><h2>Selector de perfil · Simulación local</h2><p>Se ha salido del perfil auditor. El servidor conserva el historial y la asignación queda inactiva.</p><button onClick={()=>setLeft(false)}>Volver al perfil Auditor</button></section>:<AuditorPortal rpc={rpc} storage={storage} simulation onLeave={()=>setLeft(true)}/>}</>;
 }
-createRoot(document.getElementById('root')).render(<><AppUpdateNotice version="v290"/><Example/></>);
+createRoot(document.getElementById('root')).render(<><AppUpdateNotice version="v291"/><Example/></>);
