@@ -1,3 +1,4 @@
+import { isConsumptionTransportError } from './consumption-request.mjs';
 const messageOf = (error) => String(error?.message || error || "");
 
 export const isAuthorizationSyncError = (error) =>
@@ -31,7 +32,9 @@ export async function syncPendingIndependently(records, sendRecord) {
       // An authorization failure affects every later request from this device.
       // Guard-specific failures are isolated so a previous guard can never
       // prevent a newer, valid guard from being synchronized.
-      if (isAuthorizationSyncError(error)) {
+      // A transport failure also ends this attempt, rather than waiting once
+      // per pending guard while the connection/server is unavailable.
+      if (isAuthorizationSyncError(error) || isConsumptionTransportError(error)) {
         result.stopped = error;
         break;
       }

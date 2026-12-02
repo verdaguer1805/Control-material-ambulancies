@@ -1,0 +1,39 @@
+v292 - Lectures mes lleugeres i espera limitada dels consums
+2026-12-02
+
+Abast
+- Configuracio de materials: agrupar lectures simultanies i reutilitzar-les
+  durant 5 minuts, separades per lot/zona/unitat. Una modificacio remota pot
+  trigar aproximadament 5-6 minuts a apareixer. No es cache d'estoc o permisos.
+- Inoperativitat: consulta d'estat lleugera amb el mateix control de permisos
+  del servidor. Cataleg de vehicles sota demanda (5 minuts); estat cada minut
+  en primer pla, amb agrupacio d'esdeveniments propers de 5 segons.
+- Comunicacions critiques pendents mantenen els reintents en reconnectar i
+  en el temporitzador existent, inclos en segon pla si el navegador ho executa.
+- Consums: cada peticio amb espera limitada; un timeout no confirma ni esborra
+  el pendent. Reintent amb el mateix context/total, no nou consum incremental.
+- No canvis de plantilles, assignacions, inventari, minims, permisos ni calcul
+  d'estoc. Proteccions de canvi de perfil i rebuts de checklist preservades.
+- No es modifica el tamany de computacio de Supabase.
+
+Prerequisit de servidor
+sql/unit-operability-light-read-v1.sql, additiu. L'usuari ha informat del
+resultat operability_light_read_ready=true. Els clients antics continuen amb
+la funcio antiga. El fallback nomes es permet si falta la nova funcio,
+mai per saltar-se permisos denegats o errors de xarxa.
+
+Verificacio local abans de publicar
+- Suite Node completa, coherencia de versions i proteccions d'actualitzacio.
+- PostgreSQL aillat: inoperativitat, revocacions, lots/zones i permisos;
+  transicions de perfil; consum confirmat al servidor amb resposta perduda,
+  reintent sense duplicar descompte d'estoc.
+- App real amb transport local simulat: 4 casos d'optimitzacio de lectures,
+  5 casos de prioritat/reobertura d'inoperativitats, 5 casos de consums.
+- Cap dada de produccio enviada per aquestes proves. No es una prova amb
+  400 mobils ni una garantia sobre totes les condicions de xarxa reals.
+
+Actualitzacio
+Una sola versio per unitats, auditors, administracio i pantalles SVB.
+No s'esborra localStorage ni es tanquen guardies o auditories pendents.
+Els mobils offline o amb una pantalla antiga oberta poden continuar a la
+versio anterior fins que es reconnectin i actualitzin de manera segura.

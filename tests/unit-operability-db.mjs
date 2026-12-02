@@ -27,11 +27,14 @@ try{
  create table svb_checklist_submissions(id integer);insert into svb_checklist_submissions values(99);`);
  const migration=fs.readFileSync(new URL('../sql/unit-operability-v1.sql',import.meta.url),'utf8');
  await db.exec(migration);await db.exec(migration);
+ const lightMigration=fs.readFileSync(new URL('../sql/unit-operability-light-read-v1.sql',import.meta.url),'utf8');
+ await db.exec(lightMigration);await db.exec(lightMigration);
  const incidentMigration=fs.readFileSync(new URL('../sql/unit-operability-incident-reference-v2.sql',import.meta.url),'utf8');await db.exec(incidentMigration);await db.exec(incidentMigration);
  const seed=fs.readFileSync(new URL('../sql/unit-operability-fleet-lot5.sql',import.meta.url),'utf8');await db.exec(seed);await db.exec(seed);
  const actor=uid=>db.query("select set_config('test.uid',$1,false)",[uid]);
  const scalar=async(sql,args=[])=>Object.values((await db.query(sql,args)).rows[0])[0];
  const get=(unit='G450',scope=lot)=>scalar('select get_my_unit_operability($1,$2)',[scope,unit]);
+ const light=(unit='G450',scope=lot)=>scalar('select get_my_unit_operability_status($1,$2)',[scope,unit]);
  const now=new Date(Date.now()-3600000).toISOString(),end=new Date(Date.now()-1800000).toISOString();
  const start=(operation,vehicle='5439',unit='G450',scope=lot)=>scalar('select start_my_unit_inoperability($1,$2,$3,$4,$5,$6,$7,$8,$9)',[scope,unit,operation,vehicle,'maintenance',false,'Descripción','Justificación',now]);
  const close=(operation,finish,unit='G450')=>scalar('select close_my_unit_inoperability($1,$2,$3,$4,$5,$6)',[lot,unit,operation,finish,'Resuelto',end]);
@@ -39,21 +42,28 @@ try{
  await actor(device);
  assert.equal((await get()).active,null);
  assert.equal((await get()).vehicles.length,104);assert.ok(!(await get()).vehicles.some(row=>'plate' in row));
+ const {vehicles,...withoutCatalog}=await get();assert.deepEqual(await light(),withoutCatalog);
+ assert.ok(!('vehicles' in await light()));
+ console.log('Local payload bytes:',JSON.stringify({full:Buffer.byteLength(JSON.stringify(await get())),status:Buffer.byteLength(JSON.stringify(await light()))}));
  assert.equal((await scalar('select get_my_operability_vehicle($1,$2,$3)',[lot,'G450','5439'])).plate,'0879NLG');
  await assert.rejects(get('G450','Other lot'),/OPERABILITY_SCOPE_CHANGED/);
+ await assert.rejects(light('G450','Other lot'),/OPERABILITY_SCOPE_CHANGED/);
  await assert.rejects(start(id(20),'UNKNOWN'),/VEHICLE_NOT_REGISTERED/);
  let state=await start(id(10));assert.equal(state.active.vehicle,'5439');assert.equal(state.zone,'Olot');assert.equal(state.active.unit,'G450');assert.ok(!('plate' in state.active));
+ assert.deepEqual((await light()).active,state.active);assert.ok(!('plate' in (await light()).active));
  await start(id(10));assert.equal(await scalar('select count(*)::int from unit_operability_incidents'),1);
  await assert.rejects(start(id(11),'5438'),/UNIT_ALREADY_INOPERATIVE/);
  await assert.rejects(start(id(10),'5438'),/OPERABILITY_OPERATION_CONFLICT/);
  await actor(other);await assert.rejects(close(id(10),id(12),'K9999'),/OPERABILITY_TSU_ONLY/);
  await assert.rejects(get('G450'),/OPERABILITY_SCOPE_CHANGED/);
+ await assert.rejects(light('K9999'),/OPERABILITY_TSU_ONLY/);
  await assert.rejects(start(id(30),'5442','K9999'),/OPERABILITY_TSU_ONLY/);
  await actor(device);
  // A changed registry or vehicle assignment never rewrites the incident snapshot.
  await db.query("update fleet_vehicle_registry set plate='9999ZZZ' where lot=$1 and vehicle='5439'",[lot]);
  assert.equal(await scalar('select plate from unit_operability_incidents where id=$1',[id(10)]),'0879NLG');
  state=await close(id(10),id(12));assert.equal(state.active,null);await close(id(10),id(12));
+ assert.equal((await light()).active,null);
  await assert.rejects(close(id(10),id(13)),/OPERABILITY_OPERATION_CONFLICT/);
  state=await start(id(14),'5438');assert.equal(state.active.vehicle,'5438');
  assert.equal(await scalar('select count(*)::int from unit_operability_incidents'),2);
@@ -62,7 +72,10 @@ try{
  assert.equal(records.length,2);assert.equal(records.find(r=>r.id===id(10)).plate,'0879NLG');assert.equal(records.find(r=>r.id===id(10)).ended_at!==null,true);
  await actor(supervisor);await assert.rejects(scalar('select get_unit_inoperability_report($1,$2,$3,$4)',[lot,'Olot',now,new Date().toISOString()]),/SCOPE_REQUIRED/);
  await actor(device);await assert.rejects(scalar('select get_unit_inoperability_report($1,$2,$3,$4)',[lot,'Olot',now,new Date().toISOString()]),/ADMIN_REQUIRED/);
- await actor(foreign);assert.equal((await get('G450','Other lot')).active,null);await assert.rejects(start(id(15),'5438','G450','Other lot'),/VEHICLE_NOT_REGISTERED/);
+ await actor(foreign);assert.equal((await get('G450','Other lot')).active,null);assert.equal((await light('G450','Other lot')).active,null);await assert.rejects(start(id(15),'5438','G450','Other lot'),/VEHICLE_NOT_REGISTERED/);
+ await db.exec('set role anon');await assert.rejects(light('G450','Other lot'),/permission denied/);await db.exec('reset role');
+ await db.query('update device_authorizations set active=false where user_id=$1',[foreign]);await assert.rejects(light('G450','Other lot'),/DEVICE_NOT_AUTHORIZED/);
+ await db.query('update device_authorizations set active=true where user_id=$1',[foreign]);
  await db.exec('set role authenticated');await assert.rejects(db.query('select * from unit_operability_incidents'),/permission denied/);await assert.rejects(db.query('select * from fleet_vehicle_registry'),/permission denied/);await db.exec('reset role');
  assert.equal(await scalar('select quantity from warehouse_inventory'),39);assert.equal(await scalar('select id from svb_checklist_submissions'),99);
  // Exercise the real inoperability report after adding the reports-only role.

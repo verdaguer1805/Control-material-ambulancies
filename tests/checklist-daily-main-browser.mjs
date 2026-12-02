@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {createServer} from 'vite';
 import {chromium} from 'file:///C:/Users/canpi/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const server=await createServer({root,configFile:false,optimizeDeps:{entries:['index.html']},server:{host:'127.0.0.1',port:0},logLevel:'error'});
+const server=await createServer({root,configFile:false,optimizeDeps:{entries:['index.html']},server:{host:'127.0.0.1',port:0,watch:null},logLevel:'error'});
 await server.listen();const base=`http://127.0.0.1:${server.httpServer.address().port}`;
 const browser=await chromium.launch({headless:true,channel:'msedge'});
 const lot='Lot 5 · Girona - Alt Maresme',selector='dialog[data-checklist-daily-reminder]';
@@ -89,11 +89,12 @@ try{
  {
   const c=await setup({time:'2026-11-29T09:59:00Z'}),p=c.page;await absent(p);await chooseGauze(p);
   await p.evaluate(()=>window.__holdSave=true);await p.getByRole('button',{name:'Guardar consumo',exact:true}).click();
-  await p.waitForFunction(()=>Boolean(window.__saveResolve));await changeTime(p,'2026-11-29T10:00:00Z');await p.clock.runFor(30100);await absent(p);
+  // Still inside the new 20-second consumption deadline, the reminder must defer.
+  await p.waitForFunction(()=>Boolean(window.__saveResolve));await changeTime(p,'2026-11-29T10:00:00Z');await p.clock.runFor(10100);await absent(p);
   await p.evaluate(()=>{window.__holdSave=false;window.__saveResolve({data:null,error:{message:'Failed to fetch'}});});
   await p.waitForFunction(()=>JSON.parse(localStorage.getItem('cma_records'))[0].synced===false);await p.clock.runFor(100);await absent(p);
-  // The app's existing connection-error modal has priority for five seconds.
-  await p.clock.runFor(5100);
+  // The connection-error notice has priority for seven seconds.
+  await p.clock.runFor(7100);
   await p.evaluate(()=>dispatchEvent(new Event('focus')));await shown(p);await p.locator(selector).getByRole('button',{name:'Aceptar',exact:true}).click();
   await p.getByRole('button',{name:'Sincronizar pendientes (1)',exact:true}).click();
   await p.waitForFunction(()=>JSON.parse(localStorage.getItem('cma_records'))[0].synced===true);await absent(p);

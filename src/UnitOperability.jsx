@@ -5,6 +5,7 @@ import {readSvbVehicleAssignment} from './svb-vehicle-assignment.mjs';
 import {newOperationId} from './tsnu-outbox.mjs';
 import {INOPERABILITY_REASONS,readOperability,saveOperability,operabilityStart,operabilityClose,operabilityRequest,confirmedOperability,operabilityError,operabilityTime} from './unit-operability.mjs';
 import {readCachedVehicle,cacheConfirmedVehicle} from './unit-vehicle-cache.mjs';
+import {createOperabilityReader} from './operability-reads.mjs';
 import './unit-operability.css';
 
 const emptyForm=()=>({vehicle:'',reason:'',hasPatient:'',incidentReference:'',description:'',justification:'',resolution:''});
@@ -17,12 +18,20 @@ export default function UnitOperability({lot,unit,authorized,service,initialVehi
   const [record,setRecord]=useState(()=>readOperability(storage,lot,unit)||{lot,unit,confirmed:null,pending:[]});
   const current=useRef(record),lock=useRef(false),sequence=useRef(0);
   const modalRef=useRef(null),vehicleLookup=useRef(0),incidentInputRef=useRef(null);
+  const readerRef=useRef(null);
+  if(!readerRef.current)readerRef.current=createOperabilityReader({lot,unit,rpc});
   const [verified,setVerified]=useState(false),[busy,setBusy]=useState(false),[dialog,setDialog]=useState(''),[form,setForm]=useState(emptyForm),[message,setMessage]=useState(''),[vehicleNote,setVehicleNote]=useState('');
   const [incidentError,setIncidentError]=useState('');
   const pending=record.pending||[],active=projectedIncident(record);
   function commit(next){saveOperability(storage,next);current.current=next;setRecord(next);}
-  async function rpc(name,args) {
-    if(transport)return transport(name,args);
+  async function rpc(name,args,signal) {
+    if(transport)return transport(name,args,signal);
+    if(signal){
+      await ensureAnonymousSession();
+      if(signal.aborted)throw new Error('READ_SUPERSEDED');
+      const {data,error}=await supabase.rpc(name,args).abortSignal(signal);
+      if(error)throw error;return data;
+    }
     let timer;
     try{return await Promise.race([(async()=>{await ensureAnonymousSession();const {data,error}=await supabase.rpc(name,args);if(error)throw error;return data;})(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('OPERABILITY_NETWORK_TIMEOUT')),20000);})]);}
     finally{clearTimeout(timer);}
@@ -31,14 +40,15 @@ export default function UnitOperability({lot,unit,authorized,service,initialVehi
     const clean=String(vehicle||'').trim().toUpperCase();if(!clean)return null;
     let cached=readCachedVehicle(storage,lot,clean);
     try {
-      const row=await rpc('get_my_operability_vehicle',{p_expected_lot:lot,p_expected_unit:unit,p_vehicle:clean});
+      if(!navigator.onLine)return cached;
+      const row=await readerRef.current.readVehicle(clean);
       cached=cacheConfirmedVehicle(storage,row,lot,clean);
     }catch{/* A previously verified local identity remains usable without coverage. */}
     return cached;
   }
   async function synchronize() {
     if(lock.current)return;
-    lock.current=true;sequence.current++;setBusy(true);
+    lock.current=true;sequence.current++;readerRef.current.invalidateStatus();setBusy(true);
     try{
       while(current.current.pending?.length){
         const operation=current.current.pending[0],[name,args]=operabilityRequest(operation);
@@ -49,36 +59,54 @@ export default function UnitOperability({lot,unit,authorized,service,initialVehi
       }
       setMessage('Comunicación confirmada correctamente.');
     }catch(error){setVerified(false);setMessage(operabilityError(error));}
-    finally{lock.current=false;setBusy(false);}
+    finally{readerRef.current.invalidateStatus();lock.current=false;setBusy(false);}
   }
-  async function refresh() {
-    if(lock.current)return;
+  async function refresh({force=false}={}) {
+    if(lock.current||!authorized||!navigator.onLine||(document.hidden&&!current.current.pending?.length))return;
     const request=++sequence.current;
+    const reader=readerRef.current;
     try{
-      const data=await rpc('get_my_unit_operability',{p_expected_lot:lot,p_expected_unit:unit});
-      if(request!==sequence.current)return;
+      const snapshot=await reader.readStatus({force});
+      if(request!==sequence.current||reader!==readerRef.current)return;
+      const data={...snapshot,vehicles:snapshot.vehicles??current.current.confirmed?.vehicles??[]};
       if(!confirmedOperability(data,lot,unit))throw new Error('OPERABILITY_SCOPE_CHANGED');
       commit({...current.current,confirmed:data});setVerified(true);
       if(current.current.pending?.length)void synchronize();
     }catch(error){if(request===sequence.current){setVerified(false);if(/PGRST202|does not exist/.test(String(error?.message||'')))setMessage(operabilityError(error));}}
   }
   useEffect(()=>{
+    readerRef.current.clear();
+    readerRef.current=createOperabilityReader({lot,unit,rpc});
     if(!authorized)return;
     void refresh();
     const known=initialVehicle || (service==='TSNU'?unit:readSvbVehicleAssignment(storage,unit));
     if(known)void lookupVehicle(known);
     const visible=()=>{if(!document.hidden)void refresh();};
-    const offline=()=>setVerified(false);
-    window.addEventListener('online',refresh);window.addEventListener('offline',offline);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);
+    const offline=()=>{sequence.current++;readerRef.current.invalidateStatus();setVerified(false);};
+    // Critical queued communications keep their retry path even in background;
+    // only routine read-only polling is suspended there.
+    const online=()=>void refresh({force:true});
+    window.addEventListener('online',online);window.addEventListener('offline',offline);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);
     const timer=setInterval(()=>void refresh(),60000);
-    return()=>{sequence.current++;clearInterval(timer);window.removeEventListener('online',refresh);window.removeEventListener('offline',offline);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);};
+    return()=>{sequence.current++;vehicleLookup.current++;readerRef.current.clear();clearInterval(timer);window.removeEventListener('online',online);window.removeEventListener('offline',offline);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);};
   },[lot,unit,authorized,initialVehicle]);
   useEffect(()=>{if(dialog&&modalRef.current){modalRef.current.showModal();return()=>modalRef.current?.close();}},[dialog]);
   function openAction(){if(busy)return;setMessage('');setIncidentError('');setDialog(active?'confirm-end':'confirm-start');}
   function beginForm(){
     const vehicle=initialVehicle||readSvbVehicleAssignment(storage,unit)||(service==='TSNU'?unit:'');
     setForm({...emptyForm(),vehicle});setVehicleNote('');setDialog('start');
+    void loadVehicleCatalog();
     if(vehicle)void verifyVehicle(vehicle);
+  }
+  async function loadVehicleCatalog(){
+    if(!authorized||!navigator.onLine)return;
+    const reader=readerRef.current;
+    try{
+      const vehicles=await reader.readCatalog();
+      if(reader!==readerRef.current)return;
+      // Catalog completion never restores its potentially older active state.
+      if(current.current.confirmed)commit({...current.current,confirmed:{...current.current.confirmed,vehicles}});
+    }catch{/* Existing cached suggestions and manual vehicle entry stay usable. */}
   }
   async function verifyVehicle(vehicle){const request=++vehicleLookup.current,cached=await lookupVehicle(vehicle);if(request===vehicleLookup.current)setVehicleNote(cached?'Datos del vehículo guardados en este móvil.':'Datos del vehículo pendientes de verificar. La comunicación se puede guardar sin conexión.');}
   async function saveAction(){
@@ -111,7 +139,7 @@ export default function UnitOperability({lot,unit,authorized,service,initialVehi
     {active&&<small>Vehículo {active.vehicle} · Desde {operabilityTime(active.started_at)}</small>}
     {!verified&&record.confirmed&&<small>Último estado guardado · Pendiente de verificar conexión</small>}
     {pending.length>0&&<button type="button" className="unit-status-retry" onClick={synchronize} disabled={busy}>{busy?'Comprobando...':`Reintentar comunicación (${pending.length})`}</button>}
-    {!verified&&!busy&&!pending.length&&<button type="button" className="unit-status-retry" onClick={refresh}>Verificar estado</button>}
+    {!verified&&!busy&&!pending.length&&<button type="button" className="unit-status-retry" onClick={()=>void refresh({force:true})}>Verificar estado</button>}
     {message&&<p className="unit-status-message" role="status">{message}</p>}
     {dialog&&createPortal(<dialog ref={modalRef} className="operability-backdrop" onCancel={()=>setDialog('')} aria-label={dialog.includes('start')?'Declarar inoperatividad':'Recuperar operatividad'}><section className="operability-dialog">
       {dialog==='confirm-start'?<><h2>¿Quieres declarar la unidad inoperativa?</h2><p>Unidad {unit}. Todavía no se ha comunicado ningún cambio.</p><p>Registro interno de la PWA. No sustituye la comunicación operativa habitual al CECOS.</p><button type="button" className="primary" onClick={beginForm}>Sí, continuar</button></>

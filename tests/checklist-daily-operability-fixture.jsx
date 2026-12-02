@@ -19,6 +19,7 @@ async function transport(name,args){
   if(localStorage.getItem(modeKey)==='offline')throw new TypeError('Failed to fetch');
   if(args.p_expected_lot!==lot||args.p_expected_unit!==unit)throw new Error('OPERABILITY_SCOPE_CHANGED');
   if(name==='get_my_unit_operability')return status();
+  if(name==='get_my_unit_operability_status'){const {vehicles,...snapshot}=status();return snapshot;}
   if(name==='get_my_operability_vehicle')return {verified:true,lot,vehicle:args.p_vehicle,plate:'TEST123'};
   if(localStorage.getItem(modeKey)==='hold')await new Promise(resolve=>held.push(resolve));
   const server=read(),operationId=args.p_operation_id||args.p_id;

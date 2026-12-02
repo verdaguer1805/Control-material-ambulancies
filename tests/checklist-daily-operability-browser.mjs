@@ -5,7 +5,7 @@ import {createServer} from 'vite';
 import {chromium} from 'file:///C:/Users/canpi/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const server=await createServer({root,configFile:false,optimizeDeps:{entries:['tests/checklist-daily-operability-fixture.html']},server:{host:'127.0.0.1',port:0},logLevel:'error'});
+const server=await createServer({root,configFile:false,optimizeDeps:{entries:['tests/checklist-daily-operability-fixture.html']},server:{host:'127.0.0.1',port:0,watch:null},logLevel:'error'});
 await server.listen();const base=`http://127.0.0.1:${server.httpServer.address().port}`;
 const browser=await chromium.launch({headless:true,channel:'msedge'});
 const artifactDir=fileURLToPath(new URL('../tmp/checklist-daily-reminder/',import.meta.url));await mkdir(artifactDir,{recursive:true});

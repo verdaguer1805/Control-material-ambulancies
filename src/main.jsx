@@ -18,6 +18,8 @@ import { forgetRecoverySession, rememberRecoverySession } from "./device-session
 import { accessAttemptMessage } from "./access-attempt-message.mjs";
 import { classifyPendingRecords, pendingUnitsLabel } from "./device-pending-authorization.mjs";
 import { isRecoverableGuardSyncError, syncPendingIndependently } from "./pending-sync.mjs";
+import { requestConsumptionRpc, CONSUMPTION_WAIT_MS, CONSUMPTION_RETRY_MESSAGE, isConsumptionTransportError } from './consumption-request.mjs';
+import { createScopedReadCache } from './scoped-read-cache.mjs';
 import { isolateGuardPending, recoverGuardPendingTransaction } from "./guard-pending-recovery.mjs";
 import { databaseCapacity } from "./database-capacity.mjs";
 import UnitSelector from "./UnitSelector.jsx";
@@ -305,6 +307,7 @@ function App() {
     consumptionOperationRef = React.useRef(false),
     stockLoadSequence = React.useRef(0),
     materialVisibilitySequence = React.useRef(0),
+    materialReadCache = React.useRef(null),
     deviceAuthSequence = React.useRef(0),
     [syncing, setSyncing] = useState(false),
     [exportOpen, setExportOpen] = useState(false),
@@ -461,8 +464,12 @@ function App() {
     return () => removeEventListener("online", retry);
   }, []);
   React.useEffect(() => {
+    materialReadCache.current ||= createScopedReadCache();
+    materialReadCache.current.clear();
+    const initialScope=storedWorkerMaterialScope();
+    if(mode==='worker')setMaterialVisibility(readMaterialVisibility(localStorage,DEFAULT_MATERIAL_VISIBILITY,initialScope.lot,initialScope.zone));
     const refresh = () => {
-      if (!navigator.onLine || mode !== "worker") return;
+      if (!navigator.onLine || document.hidden || mode !== "worker") return;
       const scope = storedWorkerMaterialScope();
       if (scope.lot && scope.zone) void loadMaterialVisibility(scope.lot, scope.zone);
     };
@@ -471,12 +478,18 @@ function App() {
     addEventListener("focus", refresh);
     const onVisibility = () => { if (document.visibilityState === "visible") refresh(); };
     document.addEventListener("visibilitychange", onVisibility);
+    // A visible foreground app eventually picks up remote configuration edits.
+    // Focus/visibility/online bursts within this window share one read.
+    const timer=setInterval(refresh,60000);
     return () => {
+      materialVisibilitySequence.current++;
+      materialReadCache.current.clear();
+      clearInterval(timer);
       removeEventListener("online", refresh);
       removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [mode, unit, lot]);
+  }, [mode, unit, lot, storedWorkerMaterialScope().zone]);
   React.useEffect(() => {
     const timer = setInterval(() => setGuardTick(Date.now()), 30000);
     return () => clearInterval(timer);
@@ -592,15 +605,24 @@ function App() {
       return false;
     }
   }
-  async function refreshDeviceAuthorization(targetUnit = localStorage.getItem(KEY.unit)) {
+  async function refreshDeviceAuthorization(targetUnit = localStorage.getItem(KEY.unit), boundedConsumption = false) {
     if (!targetUnit) return false;
     const request = ++deviceAuthSequence.current;
     const targetLot = localStorage.getItem(KEY.lot) || lot;
     try {
-      const session = await ensureAnonymousSession();
-      const { data, error } = await supabase.rpc("get_device_authorization");
-      if (error) throw error;
-      if (request !== deviceAuthSequence.current) return false;
+      let session, data;
+      if (boundedConsumption) {
+        ({session, data} = await requestConsumptionRpc(supabase, ensureAnonymousSession, 'get_device_authorization'));
+      } else {
+        session = await ensureAnonymousSession();
+        const result = await supabase.rpc('get_device_authorization');
+        if (result.error) throw result.error;
+        data = result.data;
+      }
+      if (request !== deviceAuthSequence.current) {
+        if (boundedConsumption) throw new Error('CONSUMPTION_AUTH_RECHECK_REQUIRED');
+        return false;
+      }
       const authorized = confirmedDeviceAuthorization(data, displayUnit(targetUnit), targetLot);
       const next = {
         checked: true,
@@ -627,7 +649,13 @@ function App() {
       }
       return next.authorized;
     } catch (error) {
-      if (request !== deviceAuthSequence.current) return false;
+      if (request !== deviceAuthSequence.current) {
+        if (boundedConsumption) throw error;
+        return false;
+      }
+      // A failed check is not a denied permission or a demo submission.
+      // Preserve the draft and let the consumption caller release its lock.
+      if (boundedConsumption && isConsumptionTransportError(error)) throw error;
       if (error?.code === "LOCAL_AUTH_SESSION_MISSING") {
         let cached;
         try { cached = JSON.parse(localStorage.getItem(DEVICE_AUTH_CACHE) || "null"); }
@@ -747,14 +775,21 @@ function App() {
       setDeviceAuthLoading(false);
     }
   }
-  async function prepareDeviceGuard(targetUnit) {
+  async function prepareDeviceGuard(targetUnit, boundedConsumption = false) {
     const targetLot=localStorage.getItem(KEY.lot) || lot;
     if(readUnitChecklist(localStorage,targetUnit,targetLot).service==='TSNU') {localStorage.removeItem(GUARD_HANDOFF_KEY);return;}
     const guard=guardState(targetUnit,localStorage.getItem(KEY.shift));
     if(!guard.active) {localStorage.removeItem(GUARD_HANDOFF_KEY);return;}
-    await ensureAnonymousSession();
-    const {data,error}=await supabase.rpc('recover_guard_consumption',{p_unit:displayUnit(targetUnit),p_lot:targetLot,p_guard_code:guard.code,p_occurred_at:guard.start.toISOString()});
-    if(error) throw error;
+    const args={p_unit:displayUnit(targetUnit),p_lot:targetLot,p_guard_code:guard.code,p_occurred_at:guard.start.toISOString()};
+    let data;
+    if (boundedConsumption) {
+      ({data}=await requestConsumptionRpc(supabase,ensureAnonymousSession,'recover_guard_consumption',args));
+    } else {
+      await ensureAnonymousSession();
+      const result=await supabase.rpc('recover_guard_consumption',args);
+      if(result.error) throw result.error;
+      data=result.data;
+    }
     const context={unit:targetUnit,serverUnit:displayUnit(targetUnit),lot:targetLot,code:guard.code,start:guard.start.toISOString(),date:guard.date,time:isSupervisorMaterial(targetUnit)?'00:00':localStorage.getItem(KEY.shift),warehouse:unitWarehouse(targetUnit)};
     const currentRecords=getRecords();
     const hasPending=currentRecords.some(r=>r.unit===targetUnit && r.id===guard.code && !r.synced);
@@ -997,13 +1032,18 @@ function App() {
     if (!targetLot || !targetZone) return;
     const request = ++materialVisibilitySequence.current;
     try {
-      await ensureAnonymousSession();
-      const { data, error } = await supabase.rpc("get_material_configuration", {
-        p_lot: targetLot,
-        p_zone: targetZone,
+      materialReadCache.current ||= createScopedReadCache();
+      const key=JSON.stringify([targetLot,targetZone,localStorage.getItem(KEY.unit)]);
+      const data=await materialReadCache.current.read(key,async signal=>{
+        await ensureAnonymousSession();
+        if(signal.aborted)throw new Error('READ_SUPERSEDED');
+        const result=await supabase.rpc('get_material_configuration',{p_lot:targetLot,p_zone:targetZone}).abortSignal(signal);
+        if(result.error)throw result.error;
+        if(!Array.isArray(result.data))throw new Error('INVALID_MATERIAL_CONFIGURATION');
+        return result.data;
       });
-      if (error) throw error;
-      if (request !== materialVisibilitySequence.current) return;
+      const currentScope=storedWorkerMaterialScope();
+      if (request !== materialVisibilitySequence.current || currentScope.lot!==targetLot || currentScope.zone!==targetZone || key!==JSON.stringify([targetLot,targetZone,localStorage.getItem(KEY.unit)])) return;
       const next = materialVisibilityFromRows(MATERIALS, DEFAULT_MATERIAL_VISIBILITY, data);
       setMaterialVisibility(next);
       saveMaterialVisibility(localStorage, next, targetLot, targetZone);
@@ -1068,7 +1108,7 @@ function App() {
     if (!currentUnit)
       return flash("Primero hay que asignar el móvil a una unidad");
     if(localStorage.getItem(GUARD_HANDOFF_KEY)) {
-      try {await prepareDeviceGuard(currentUnit);} catch(error) {return flash(recoveryErrorMessage(error),5000);}
+      try {await prepareDeviceGuard(currentUnit,true);} catch(error) {return flash(isConsumptionTransportError(error) ? 'No se ha podido comprobar la guardia. El material seleccionado se conserva. Vuelve a intentarlo.' : recoveryErrorMessage(error),7000);}
     }
     const guard = guardState(currentUnit, localStorage.getItem(KEY.shift));
     if (!guard.active) return flash(guard.reason || "No hay una guardia activa");
@@ -1091,9 +1131,11 @@ function App() {
     const hasExistingConsumption = previousRecord && (previousRecord.serverIncidentId || !previousRecord.recoveredBaseline || Object.keys(aggregate(previousRecord)).length);
     if (!Object.keys(used).length && !noMaterial && !hasExistingConsumption)
       return flash("No hay material seleccionado; no es necesario enviar");
-    const canSendRealData = deviceAuth.checked
+    let canSendRealData;
+    try { canSendRealData = deviceAuth.checked
       ? deviceAuth.authorized
-      : await refreshDeviceAuthorization(currentUnit);
+      : await refreshDeviceAuthorization(currentUnit,true);
+    } catch { return flash('No se ha podido comprobar el permiso. El material seleccionado se conserva. Vuelve a pulsar Guardar consumo cuando haya conexión.',7000); }
     if (!canSendRealData) {
       setQuantities({});
       setSearch("");
@@ -1154,10 +1196,8 @@ function App() {
       return;
     }
     try {
-      await ensureAnonymousSession();
       const request=guardSaveRequest(rec,displayUnit(currentUnit),unitWarehouse(currentUnit));
-      const { error } = await supabase.rpc(request.name,request.args);
-      if (error) throw error;
+      await requestConsumptionRpc(supabase,ensureAnonymousSession,request.name,request.args);
       rec.synced = true;
       rec.serverMaterials = { ...request.args.p_materials };
       if (supervisor) {
@@ -1188,34 +1228,37 @@ function App() {
       saveRecords(list);
       setRecords([...list]);
       setStatus("queued");
-      flash(/RECOVERY|STALE_GUARD|MULTIPLE_ACTIVE|GUARD_START|CLIENT_UPGRADE|CONSUMPTION_CHANGED/.test(String(error?.message || '')) ? recoveryErrorMessage(error) : "No se ha podido enviar: consumo guardado en el móvil",5000);
+      flash(isConsumptionTransportError(error) ? CONSUMPTION_RETRY_MESSAGE : /RECOVERY|STALE_GUARD|MULTIPLE_ACTIVE|GUARD_START|CLIENT_UPGRADE|CONSUMPTION_CHANGED/.test(String(error?.message || '')) ? recoveryErrorMessage(error) : "No se ha podido enviar: consumo guardado en el móvil",7000);
     }
     } finally { consumptionOperationRef.current=false; }
   }
   async function syncPending() {
     if (syncing || consumptionOperationRef.current) return;
+    consumptionOperationRef.current=true;
+    setSyncing(true);
+    let list;
+    try {
+    list=getRecords();
     if(localStorage.getItem(GUARD_HANDOFF_KEY)) {
       const currentUnit=localStorage.getItem(KEY.unit);
-      const authorized=await refreshDeviceAuthorization(currentUnit);
+      const authorized=await refreshDeviceAuthorization(currentUnit,true);
       if(!authorized) return flash('Primero hay que autorizar este dispositivo. Los consumos pendientes se conservan.',5000);
-      try { await prepareDeviceGuard(currentUnit); setGuardRecoveryBlocked(false); }
+      try { await prepareDeviceGuard(currentUnit,true); setGuardRecoveryBlocked(false); }
       catch(error) {
         const hasUnitPending=getRecords().some(record=>record.unit===currentUnit && !record.synced);
         if(hasUnitPending && isRecoverableGuardSyncError(error)) setGuardRecoveryBlocked(true);
         return flash(recoveryErrorMessage(error),7000);
       }
     }
-    let list = getRecords(),
-      todo = list.filter((r) => !r.synced);
+    list = getRecords();
+    const todo = list.filter((r) => !r.synced);
     if (!todo.length) return flash("No hay registros pendientes");
-    consumptionOperationRef.current=true;
-    setSyncing(true);
-    try {
-      await ensureAnonymousSession();
+      const deadlineAt=Date.now()+CONSUMPTION_WAIT_MS;
       const syncResult = await syncPendingIndependently(list, async (rec) => {
+        const remaining=deadlineAt-Date.now();
+        if(remaining<=0) throw new Error('CONSUMPTION_REQUEST_TIMEOUT');
         const request=guardSaveRequest(rec,displayUnit(rec.unit),rec.warehouse || unitWarehouse(rec.unit));
-        const { error } = await supabase.rpc(request.name,request.args);
-        if (error) throw error;
+        await requestConsumptionRpc(supabase,ensureAnonymousSession,request.name,request.args,remaining);
         rec.serverMaterials = { ...request.args.p_materials };
         if (isSupervisorMaterial(rec.unit)) {
           delete rec.supervisorPendingBatch;
@@ -1228,7 +1271,9 @@ function App() {
         liveQuantities.current=unsent;setQuantities(unsent);
         setSearch('');
       }
-      if (syncResult.conflict) {
+      if (isConsumptionTransportError(syncResult.stopped)) {
+        flash(CONSUMPTION_RETRY_MESSAGE,7000);
+      } else if (syncResult.conflict) {
         setConflictRecordId(syncResult.conflict.createdAt);
         setConflictNewId(syncResult.conflict.id);
         setConflictOpen(true);
@@ -1248,12 +1293,13 @@ function App() {
           : detail,7000);
       } else flash("Registros pendientes sincronizados");
     } catch (error) {
+      if(!list) return flash('No se han podido leer los consumos guardados. No se ha borrado ningún dato; contacta con supervisión.',7000);
       saveRecords(list);
       setRecords([...list]);
       const currentUnit=localStorage.getItem(KEY.unit);
       const hasUnitPending=list.some(record=>record.unit===currentUnit && !record.synced);
       if(hasUnitPending && isRecoverableGuardSyncError(error)) setGuardRecoveryBlocked(true);
-      flash(/RECOVERY|STALE_GUARD|MULTIPLE_ACTIVE|GUARD_START|CLIENT_UPGRADE|DEVICE_NOT_AUTHORIZED/.test(String(error?.message || '')) ? recoveryErrorMessage(error) : "No se han podido sincronizar: comprueba la cobertura",5000);
+      flash(isConsumptionTransportError(error) ? CONSUMPTION_RETRY_MESSAGE : /RECOVERY|STALE_GUARD|MULTIPLE_ACTIVE|GUARD_START|CLIENT_UPGRADE|DEVICE_NOT_AUTHORIZED/.test(String(error?.message || '')) ? recoveryErrorMessage(error) : "No se han podido sincronizar: comprueba la cobertura",7000);
     } finally {
       consumptionOperationRef.current=false;
       setSyncing(false);
@@ -1316,7 +1362,7 @@ function App() {
     const selected = svbAssignedGuard(localStorage.getItem(KEY.shift));
     if (!selected) return flash("No hay una guardia disponible para realizar el checklist");
     localStorage.setItem("cma_svb_checklist_context_v1", JSON.stringify({unit: displayUnit(assignedUnit), guardCode: selected.code, guardStartedAt: selected.start, guardEndsAt: selected.end, lot: assignedLot, zone: config.zone || unitZone(assignedUnit), checklist: "SVB", svbVariant: config.checklist}));
-    window.location.assign(new URL("./svb-zones.html?from=pwa-v291", window.location.href).href);
+    window.location.assign(new URL("./svb-zones.html?from=pwa-v292", window.location.href).href);
   }
   async function loadSystemStatus() {
     if(!canReadSystemStatus(adminAccess))return;
@@ -1972,6 +2018,7 @@ function App() {
       if (error) throw error;
       if (!Number.isInteger(data) || data < 1) throw new Error("MATERIAL_CONFIGURATION_NOT_SAVED");
       setStockMaterialTypes((current) => ({ ...current, [material]: supplyType }));
+      materialReadCache.current?.clear();
       flash(supplyType === "supervisor" ? "Material clasificado como supervisor" : "Material clasificado como estándar");
     } catch {
       flash("No se ha podido cambiar el tipo de material");
@@ -2027,6 +2074,7 @@ function App() {
       if (error) throw error;
       if (!Number.isInteger(data) || data < 1) throw new Error("MATERIAL_CONFIGURATION_NOT_SAVED");
       const next = { ...materialVisibility, [material]: visible };
+      materialReadCache.current?.clear();
       setMaterialVisibility(next);
       saveMaterialVisibility(localStorage, next, stockDemoLot, stockDemoZone);
       flash(visible ? "Material visible para las unidades" : "Material oculto para las unidades");
@@ -3530,7 +3578,7 @@ function App() {
     <div className="app">
       <header className="header">
         <div className="header-copy">
-          <h1>Control de material <span className="app-version">v291</span></h1>
+          <h1>Control de material <span className="app-version">v292</span></h1>
           <small>
             {mode === "admin" ? "Administración" : currentChecklistConfig.service === 'TSNU' ? "Checklist TSNU" : "Registro de consumo"}
           </small>
@@ -5379,17 +5427,17 @@ function MobileAppRouter(){
   window.addEventListener('cma-mobile-role-changed',refresh);window.addEventListener('storage',storageChanged);window.addEventListener('hashchange',refresh);
   return()=>{window.removeEventListener('cma-mobile-role-changed',refresh);window.removeEventListener('storage',storageChanged);window.removeEventListener('hashchange',refresh);};
  },[]);
- if(routeMode==='worker'&&(role==='auditor'||setupIntent||unresolved))return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v291" provisional={setupIntent||unresolved}
+ if(routeMode==='worker'&&(role==='auditor'||setupIntent||unresolved))return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v292" provisional={setupIntent||unresolved}
   beforeAuthorize={()=>{const issue=unitProfileTransitionIssue(localStorage);if(issue)throw new Error(issue);}}
   onCancelSetup={state=>{returnFromAuditorSetup(localStorage,state,{provisional:setupIntent,unresolved:!!readMobileProfileTransition(localStorage)});setSetupIntent(false);setUnresolved(false);setRole(localStorage.getItem(AUDITOR_MODE_KEY));}}
   onAuthorized={profile=>{commitVerifiedAuditorRoute(localStorage,profile);setRole('auditor');setSetupIntent(false);setUnresolved(false);}}
   onLeave={()=>{localStorage.removeItem(AUDITOR_MODE_KEY);setSetupIntent(false);setUnresolved(false);setRole(null);}}/></React.Suspense>;
  return <App/>;
 }
-createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v291"/><MobileAppRouter /></>);
+createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v292"/><MobileAppRouter /></>);
 if ("serviceWorker" in navigator)
   addEventListener("load", () =>
-    navigator.serviceWorker.register("./sw.js?v=291", {
+    navigator.serviceWorker.register("./sw.js?v=292", {
       updateViaCache: "none",
     }),
   );
