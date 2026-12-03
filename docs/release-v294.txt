@@ -1,0 +1,18 @@
+v294 - Poblacio al full compartit de checklists SVB / BP
+2026-12-03
+
+Nova columna Poblacion entre Unidad i Checklist al full Excel amb incidencies.
+Consulta la poblacio configurada per lot, zona i unitat, sense usar el magatzem
+de retirada ni buscar coincidencies en altres zones/lots. Si no hi ha una
+poblacio configurada, queda en blanc. No modifica les assignacions.
+Exemples: G450 Olot; G452 Campdevanol; G453 Camprodon; G413 Banyoles.
+Conserva els accents de la configuracio en el fitxer exportat.
+SVB, SVB4x4 i BP comparteixen aquesta columna, tambe per checklists pendents.
+Amplada adequada i detall d'incidencies plegable adaptat a les noves columnes.
+No canvia l'informe independent d'inoperativitats, ni permisos, ni dades.
+Manté el filtre Figueres de v293. Sense SQL ni canvi de Supabase.
+
+Proves: totes les unitats de la configuracio actual; lots/zones futurs amb
+indicatius repetits; ambit desconegut sense fallback; Excel serialitzat amb
+poblacio, colors, incidencies plegades i dades originals preservades.
+Referencies de versio/cache coherents a v294, sense esborrar treball pendent.

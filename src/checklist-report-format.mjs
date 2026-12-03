@@ -81,7 +81,7 @@ export function vehicleAuditReport(XLSX,audits,label=value=>value,dateTime=value
 
 export function checklistReportWidths(rows) {
   return Object.keys(rows[0] || {}).map(header =>
-    header === 'Incidencias' ? 24 : Math.max(14, header.length + 3));
+    header === 'Población' ? 32 : header === 'Incidencias' ? 24 : Math.max(14, header.length + 3));
 }
 
 export const INCIDENT_DETAIL_SHEET = 'Incidencias SVB';
@@ -119,6 +119,7 @@ export function addChecklistIncidentDetails(XLSX, summarySheet, summaryRows, rec
   const headers=Object.keys(summaryRows[0]),rows=[headers],options=[{hpt:30}],merges=[],summaryIndexes=new Set();
   const incidentColumn=headers.indexOf('Incidencias');
   const stateColumn=headers.indexOf('Estado');
+  const materialColumn=Math.max(4,headers.indexOf('Vehículo'));
   summaryRows.forEach((row,index)=>{
     const r=rows.length,items=grouped.get(index) || [];
     summaryIndexes.add(r);
@@ -127,9 +128,9 @@ export function addChecklistIncidentDetails(XLSX, summarySheet, summaryRows, rec
     rows.push(values);options.push({hpt:36});
     items.forEach(item=>{
       const detailRow=rows.length,values=Array(headers.length).fill('');
-      values[0]='Incidencia';values[1]=`${item.zone} · Compartimento ${item.section}`;values[4]=item.material;
+      values[0]='Incidencia';values[1]=`${item.zone} · Compartimento ${item.section}`;values[materialColumn]=item.material;
       rows.push(values);options.push({hpt:48,hidden:true,level:1});
-      merges.push({s:{r:detailRow,c:1},e:{r:detailRow,c:3}},{s:{r:detailRow,c:4},e:{r:detailRow,c:headers.length-1}});
+      merges.push({s:{r:detailRow,c:1},e:{r:detailRow,c:materialColumn-1}},{s:{r:detailRow,c:materialColumn},e:{r:detailRow,c:headers.length-1}});
     });
   });
   const sheet=XLSX.utils.aoa_to_sheet(rows);
