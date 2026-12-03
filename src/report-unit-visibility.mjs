@@ -1,6 +1,9 @@
 // Temporary report-only exclusions. Operational assignments and history remain.
 const hiddenByScope = {
-  'Lot 5 · Girona - Alt Maresme': {Olot: new Set(['G205','G215','G305'])},
+  'Lot 5 · Girona - Alt Maresme': {
+    Olot: new Set(['G205','G215','G305']),
+    Figueres: new Set(['G206','G216','G303','G306']),
+  },
 };
 export function reportUnitVisible(lot,zone,unit) {
   return !hiddenByScope[lot]?.[zone]?.has(String(unit || '').trim().toUpperCase());

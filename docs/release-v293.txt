@@ -1,0 +1,15 @@
+v293 - Visibilitat dels informes de Figueres
+2026-12-03
+
+Amaga temporalment G206, G216, G303 i G306 dels informes de Lot 5,
+zona Figueres, incloses les files de checklist pendent.
+Reutilitza el filtre de presentacio existent; no esborra dades, no desactiva
+unitats, no canvia assignacions, permisos, plantilles ni inventari.
+Altres lots i zones conserven la visibilitat anterior. Auditories de vehicles
+i informe independent d'inoperativitats no es modifiquen.
+Sense SQL ni canvi de computacio Supabase.
+
+Versio i cache unificades a v293. Es mantenen les proteccions existents
+d'actualitzacio amb feina pendent i no es neteja l'emmagatzematge dels mobils.
+Proves especifiques: exclusio exacta de les quatre unitats, aillament per
+lot/zona, preservacio de dades originals i roster de checklists pendents.
