@@ -1,0 +1,33 @@
+v296 — B1103 provisional — 2026-12-03
+
+B1103 is an operational TSNU in Lot 5 / Figueres. Its five original photos
+contain 31 independently keyed provisional checks: Pendiente · 1 unidad.
+These are checklist placeholders, not invented warehouse materials/stock.
+Unit assignment, TSNU shifts, saved answers, outbox, consumption and closure
+reuse the existing flow. Auditors share the same 31-point catalog.
+Read-only consultation remains read-only. Point lists also work without photos.
+
+Backend migration sql/b1103-provisional-v1.sql:
+- inserts only a B1103 branch after existing owner/replay/open-shift checks;
+- preserves the non-B1103 function body and grants;
+- activates B1103 and binds it to lot5_figueres_central;
+- fails closed on unexpected existing scope/assignment;
+- no stock edits, historical edits, or device permission changes.
+User ran the migration and confirmed all four readiness flags true.
+
+Reports use the existing active TSNU roster and scoped shift/withdrawal RPCs.
+No B1103 exclusion exists in the Figueres report filter. It appears in
+Checklist TSNU and its withdrawals in Consumo TSNU / general reports.
+
+Validation:
+- 466 tracked Node regression tests passed before the release version bump.
+- isolated PGlite: all 31 required keys, unknown/invalid/incomplete rejection,
+  owner checks, replay, completed-record preservation, scope conflict rollback;
+- one repeated consumption debits Figueres once, never Olot;
+- actual report RPC fixture returns B1103 checklist and withdrawal;
+- local UI: complete all 31 points, send in simulation, consume, close guard;
+- local UI saved-point reload and photo-independent list checked.
+No real checklist/consumption was submitted for testing.
+
+Unrelated modified public/falck-eagle-admin.png and all local previews/temp
+artifacts are explicitly excluded from the release.

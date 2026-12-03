@@ -12,7 +12,7 @@ export const canReadChecklistReference = access => ['owner', 'supervisor', 'logi
 export const CHECKLIST_REFERENCE_TYPES = [
   ['SVB', 'SVB'], ['SVB 4x4','SVB 4x4'], ['T', 'TSNU · Tango (T)'], ['K', 'TSNU · Kilo (K)'], ['KE', 'TSNU · Kilo Eco (KE)'],
   ['KB', 'TSNU · KB'], ['VL', 'TSNU · VL'],
-  ['B1103','TSNU · B1103 · Checklist pendiente'],
+  ['B1103','TSNU · B1103 · Checklist provisional'],
   ['BP', 'BP · Polivalente'], ['Logística', 'Logística'],
 ];
 const svbAreas = [

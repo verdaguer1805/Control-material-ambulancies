@@ -1,5 +1,4 @@
 import {tsnuAddedUnits} from './tsnu-fleet-additions.mjs';
-import {tsnuChecklistPending} from './tsnu-checklist-catalog.mjs';
 export const UNIT_CHECKLIST_KEY = 'cma_unit_checklist_v1';
 export const TSU_CHECKLISTS = ['SVB', 'SVB 4x4', 'Polivalente', 'Logística'];
 // Checklist-only units: deliberately separate from stock/report warehouse mappings.
@@ -10,7 +9,7 @@ export const TSNU_UNITS = {
       'T1735', 'T1736', 'T1737', 'T1738', 'T1739', 'T1740',
       'T1742', 'T1743', 'T1744', 'KE1388',
     ].map(unit => [unit, 'TSNU'])),
-    Figueres: {...tsnuAddedUnits('Figueres'), K1375:'TSNU', B1103:'Checklist pendiente'},
+    Figueres: {...tsnuAddedUnits('Figueres'), K1375:'TSNU', B1103:'TSNU'},
     Girona: tsnuAddedUnits('Girona'),
     Blanes: tsnuAddedUnits('Blanes'),
   },
@@ -20,6 +19,7 @@ const RETIRED_TSNU_UNITS = {'Lot 5 · Girona - Alt Maresme':{Olot:['T1741']}};
 const CAMPDEVANOL_TSNU = new Set(['K1376','K1377','T1731','T1732','T1733','T1734','T1735','T1736']);
 export function tsnuWarehouse(unit, lot, zone) {
   if (!Object.hasOwn(TSNU_UNITS[lot]?.[zone] || {}, unit)) return '';
+  if (lot === 'Lot 5 · Girona - Alt Maresme' && zone === 'Figueres' && unit === 'B1103') return 'Figueres';
   if (lot === 'Lot 5 · Girona - Alt Maresme' && zone === 'Olot')
     return CAMPDEVANOL_TSNU.has(unit) ? 'Campdevànol' : 'Olot';
   return '';
@@ -63,7 +63,6 @@ export function validateUnitChecklist({service, checklist, unit, lot, zone, shif
   if (!lot || !zone || !unit || !Object.hasOwn(units || {}, unit)) throw new Error('Selecciona una unidad de esta zona');
   if (!['TSU','TSNU'].includes(service)) throw new Error('Selecciona TSU o TSNU');
   if (service === 'TSNU' && !Object.hasOwn(TSNU_UNITS[lot]?.[zone] || {}, unit)) throw new Error('Todavía no hay unidades TSNU configuradas');
-  if (service === 'TSNU' && tsnuChecklistPending(unit)) throw new Error('B1103 · Checklist pendiente. Todavía no se puede activar esta plantilla.');
   if (supervisor) return {service:'TSU', checklist:'', unit, lot, zone, shift:''};
   if (service === 'TSU' && !TSU_CHECKLISTS.includes(checklist)) throw new Error('Selecciona el tipo de checklist');
   if (service === 'TSU' && !['07:00','08:00','09:00'].includes(shift)) throw new Error('Selecciona la hora de inicio de guardia');

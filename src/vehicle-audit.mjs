@@ -1,4 +1,5 @@
-import { tsnuChecklistGroups, tsnuChecklistItemLabel, tsnuChecklistPending } from './tsnu-checklist-catalog.mjs';
+import { tsnuChecklistGroups, tsnuChecklistItemLabel } from './tsnu-checklist-catalog.mjs';
+import {isB1103Checklist} from './b1103-provisional.mjs';
 import { SVB_LEFT_WALL_SECTIONS } from './svb-left-wall-data.mjs';
 import { SVB_FRONT_WALL_SECTIONS } from './svb-front-wall-data.mjs';
 import { SVB_RIGHT_ZONE_SECTIONS } from './svb-right-zone-data.mjs';
@@ -13,9 +14,8 @@ export const AUDIT_TYPES = ['TSNU', 'SVB', 'SVB 4x4', 'Polivalente', 'Logística
 export const AUDIT_STORAGE_KEY = 'cma_supervisor_vehicle_audits_v1';
 export const normalizeAuditVehicle = value => String(value || '').trim().toUpperCase();
 export const validAuditVehicle = value => /^[A-Z0-9][A-Z0-9-]{2,19}$/.test(normalizeAuditVehicle(value));
-export const validTsnuAuditVehicle = value => /^(?:VL|KB|KE|K|T)[0-9]+$/.test(normalizeAuditVehicle(value)) && validAuditVehicle(value);
+export const validTsnuAuditVehicle = value => isB1103Checklist(value) || /^(?:VL|KB|KE|K|T)[0-9]+$/.test(normalizeAuditVehicle(value)) && validAuditVehicle(value);
 export function auditStartError(type, vehicle) {
-  if (type === 'TSNU' && tsnuChecklistPending(vehicle)) return 'B1103 · Checklist pendiente. Todavía no se puede iniciar esta auditoría.';
   if (type === 'TSNU' && !validTsnuAuditVehicle(vehicle)) return 'Introduce el indicativo completo, empezando por T, K, KE, KB o VL y seguido de números. No introduzcas solo números.';
   if (!validAuditVehicle(vehicle)) return 'Introduce el identificador del vehículo, por ejemplo T1733 o 5438.';
   return '';
@@ -44,7 +44,7 @@ export function auditComplete(draft) {
   return validAuditVehicle(draft?.vehicle) && ['TSNU','SVB','SVB 4x4','Polivalente'].includes(draft?.type) && items.length > 0 && items.every(item => ['ok','issue'].includes(draft.answers?.[item.id]));
 }
 export function refreshPendingAudit(draft) {
-  if (draft.confirmedAt || isSvbChecklist(draft.type)) return draft;
+  if (draft.confirmedAt || isSvbChecklist(draft.type) || (draft.type==='TSNU' && isB1103Checklist(draft.vehicle))) return draft;
   const catalog=auditItems(draft.type,draft.vehicle),answers={},notes={};
   for(const item of catalog){
     const previous=draft.catalog.find(old=>(draft.type==='Polivalente'?old.id===item.id:old.section===item.section) && old.label===item.label);

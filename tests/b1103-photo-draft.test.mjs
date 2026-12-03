@@ -11,10 +11,12 @@ test('all five B1103 original photographs have the user-marked points, uniquely 
   assert.ok(zone.ratio>0);
  }
 });
-test('B1103 photo consultation cannot record answers or start work',()=>{
+test('B1103 map is read-only by default and delegates operational persistence',()=>{
  const code=readFileSync(new URL('../src/B1103ChecklistReferenceMap.jsx',import.meta.url),'utf8');
  assert.doesNotMatch(code,/supabase|localStorage|fetch\(|\.rpc\(/);
- assert.match(code,/Checklist pendiente/);
- assert.match(code,/Material y cantidades pendientes/);
+ assert.match(code,/onChange=null/);
+ assert.match(code,/onChange&&/);
+ assert.match(code,/Checklist provisional/);
+ assert.match(code,/Material y cantidades definitivas pendientes/);
  assert.match(code,/aria-modal="true"/);
 });
