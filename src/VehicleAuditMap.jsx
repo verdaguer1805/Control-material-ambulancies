@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {isSvbKitSeal} from '../public/checklists/svb-kit-seals.js';
 import {SVB_PHOTO_LAYOUT,svbPhotoLayout} from './svb-photo-layout.mjs';
 import {auditSvbTemplate} from '../public/checklists/svb-template.js';
 import {materialDisplayName} from './material-display.mjs';
@@ -18,11 +19,11 @@ export default function VehicleAuditMap({draft,update,busy,offlineReview=false})
   const locked=busy||!!draft.confirmedAt,layout=svbPhotoLayout(auditSvbTemplate(draft))[zone];
   const items=point===null?[]:auditPhotoItems(draft,zone,point);
   function mark(item,value){update({...draft,answers:{...draft.answers,[item.id]:value},confirmedAt:null});}
-  function markAll(){const answers={...draft.answers};for(const item of items)if(answers[item.id]!=='issue')answers[item.id]='ok';update({...draft,answers,confirmedAt:null});}
+  function markAll(){const answers={...draft.answers};for(const item of items)if(!isSvbKitSeal(item.label)&&answers[item.id]!=='issue')answers[item.id]='ok';update({...draft,answers,confirmedAt:null});}
   const row=item=><div className={`audit-item ${draft.answers[item.id]||'pending'}`} key={item.id}>
     <strong>{materialDisplayName(item.label)}</strong><div className="audit-choices">
-      <button type="button" disabled={locked} className={draft.answers[item.id]==='ok'?'yes active':'yes'} aria-label={`Correcto: ${item.label}`} onClick={()=>mark(item,'ok')}>✓</button>
-      <button type="button" disabled={locked} className={draft.answers[item.id]==='issue'?'no active':'no'} aria-label={`Incidencia: ${item.label}`} onClick={()=>mark(item,'issue')}>✕</button>
+      <button type="button" disabled={locked} className={draft.answers[item.id]==='ok'?'yes active':'yes'} aria-label={`${isSvbKitSeal(item.label)?'Sí':'Correcto'}: ${item.label}`} onClick={()=>mark(item,'ok')}>{isSvbKitSeal(item.label)?'Sí':'✓'}</button>
+      <button type="button" disabled={locked} className={draft.answers[item.id]==='issue'?'no active':'no'} aria-label={`${isSvbKitSeal(item.label)?'No':'Incidencia'}: ${item.label}`} onClick={()=>mark(item,'issue')}>{isSvbKitSeal(item.label)?'No':'✕'}</button>
     </div>
     {draft.answers[item.id]==='issue'&&<input className="audit-note" aria-label={`Observaciones: ${item.label}`} placeholder="Observaciones de la incidencia" maxLength={1000} disabled={locked} value={draft.notes[item.id]||''} onChange={e=>update({...draft,notes:{...draft.notes,[item.id]:e.target.value},confirmedAt:null})}/>}
   </div>;

@@ -11,8 +11,7 @@ test('confirmed old compartment 9 keeps its recorded quantity while unsent check
  assert.deepEqual(old,before);
 });
 test('silicone tubes change only in left compartment 9, not aspirator 11',async()=>{
- const publicText=fs.readFileSync(new URL('../public/checklists/svb-left-wall-data.js',import.meta.url),'utf8');
- const publicModule=await import('data:text/javascript;base64,'+Buffer.from(publicText).toString('base64'));
+ const publicModule=await import('../public/checklists/svb-left-wall-data.js');
  for(const sections of [SVB_LEFT_WALL_SECTIONS,publicModule.SVB_LEFT_WALL_SECTIONS]){
   assert.ok(sections.find(s=>s.id===9).items.includes('Tubo de silicona para aspirador (1 metro) · 3 unidades'));
   assert.ok(sections.find(s=>s.id===11).items.includes('Tubo de silicona para aspirador (1 metro) · 1 unidad'));

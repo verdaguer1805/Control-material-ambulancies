@@ -1,3 +1,4 @@
+import {SVB_KIT_SEALS, preserveConfirmedKitSeals} from './svb-kit-seals.js';
 export const SVB_FRONT_WALL_SECTIONS = [
   { id: 1, title: "Compartimento 1", items: ["Balón resucitador neonatal con reservorio · 1 unidad", "Mascarilla facial nº 0 · 1 unidad", "Mascarilla facial nº 0A · 1 unidad", "Filtro · 1 unidad", "Alargadera de oxígeno de 2 m · 1 unidad"] },
   { id: 2, title: "Compartimento 2", groups: [
@@ -30,9 +31,11 @@ export const SVB_FRONT_WALL_SECTIONS = [
   { id: 13, title: "Schiller", items: ["Prueba diaria de usuario realizada","Electrodos de monitorización · 1 bolsa","Parche de desfibrilación de adulto Schiller · 2 unidades","Parche de desfibrilación pediátrico Schiller · 1 unidad","Rasuradora de un solo uso · 1 unidad","Cable ECG de 4 derivaciones · 1 unidad","Cable ECG de 12 derivaciones · 1 unidad","Cable de pulsioximetría · 1 unidad","Manguito de tensión arterial adulto · 1 unidad","Manguito de tensión arterial pediátrico · 1 unidad","Manguito de tensión arterial para adulto obeso · 1 unidad","Manguito de tensión arterial neonatal · 1 unidad"] }
 ];
 
+SVB_FRONT_WALL_SECTIONS.find(section=>section.id===2).groups.find(group=>group.title==='Kit de quemados').items.push(SVB_KIT_SEALS.quemados);
+
 export function frontSectionItems(section) { return section.groups ? section.groups.flatMap((group) => group.items) : section.items; }
 export function frontRequiredSections(sections, answers, confirmed) {
-  return sections.filter(section => !section.pendingDefinition && !(confirmed && section.id === 3 && !Object.hasOwn(answers?.[3] || {}, 'Partes SEM · 1 bloc')));
+  return sections.map(section=>preserveConfirmedKitSeals(section,answers,confirmed)).filter(section => !section.pendingDefinition && !(confirmed && section.id === 3 && !Object.hasOwn(answers?.[3] || {}, 'Partes SEM · 1 bloc')));
 }
 export function frontSectionStatus(section, answers) {
   if (section.pendingDefinition) return "undefined";

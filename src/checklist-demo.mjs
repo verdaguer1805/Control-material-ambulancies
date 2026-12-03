@@ -48,7 +48,7 @@ export function checklistStatus(record, now = new Date()) {
     items=items.filter(item=>item!=='Baliza V-16');
   if(record.completed && isDailyChecklist(record) && !TSNU_NEW_FRONT_ITEMS.some(item=>Object.hasOwn(record.answers || {},item)))
     items=items.filter(item=>!TSNU_NEW_FRONT_ITEMS.includes(item));
-  if (record.completed && items.every((m) => ["ok", "issue"].includes(record.answers?.[m])))
+  if (record.completed && items.length>0 && items.every((m) => ["ok", "issue"].includes(record.answers?.[m])))
     return items.some((m) => record.answers[m] === "issue") ? "Incidencia" : "Correcto";
   if (isDailyChecklist(record)) {
     const today = localCalendarDate(now);
@@ -73,6 +73,7 @@ export function saveDemo(storage, record) {
   return next;
 }
 export function completeDemo(record) {
+  if (!checklistItems(record).length) throw new Error('Checklist pendiente. La plantilla todavía no está disponible.');
   if (!isDailyChecklist(record) && record.phase !== "open") throw new Error("El checklist solo puede realizarse durante las dos primeras horas de la guardia.");
   if (!checklistItems(record).every((m) => ["ok", "issue"].includes(record.answers?.[m]))) throw new Error("Revisa todos los materiales antes de guardar.");
   return { ...record, ...(isDailyChecklist(record)?{answers:currentTsnuAnswers(record)}:{}), completed: true, savedAt: new Date().toISOString(), startedAt: record.startedAt || new Date().toISOString() };

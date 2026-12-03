@@ -57,7 +57,7 @@ test("left compartment seven has five pads outside an eleven-item birth kit",()=
  assert.deepEqual(section.items.slice(0,2),["Empapadores · 5 unidades","Caja de pañuelos"]);
  assert.equal(section.kit.title,"Kit de parto");
  assert.deepEqual(section.kit.items,section.items.slice(2));
- assert.equal(section.kit.items.length,11);
+ assert.equal(section.kit.items.filter(item=>!item.endsWith('· Precintado')).length,11);
  assert.equal(section.kit.items.filter(item=>item.startsWith('Empapador del kit')).length,1);
  assert.ok(!section.kit.items.includes('Empapadores · 5 unidades'));
  const publicSource=fs.readFileSync(new URL('../public/checklists/svb-left-wall-data.js',import.meta.url),'utf8');

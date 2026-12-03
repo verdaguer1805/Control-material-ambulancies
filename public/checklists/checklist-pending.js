@@ -1,5 +1,5 @@
-import {svbGuardStatus} from './svb-guard-window.js?v=294';
-import {rememberDailyReminderReceipt} from './checklist-daily-reminder.js?v=294';
+import {svbGuardStatus} from './svb-guard-window.js?v=295';
+import {rememberDailyReminderReceipt} from './checklist-daily-reminder.js?v=295';
 
 export const CHECKLIST_PENDING_PREFIX = 'cma_checklist_pending_v1:';
 export const CHECKLIST_PENDING_EVENT = 'cma:checklist-pending-changed';

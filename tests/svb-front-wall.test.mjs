@@ -26,9 +26,9 @@ test("front oxygen quantities and corrected trauma material follow the new confi
 test("front burns kit includes all nine supplied materials with one unit each",()=>{
   const section=SVB_FRONT_WALL_SECTIONS.find(({id})=>id===2);
   const kit=section.groups.find(({title})=>title==="Kit de quemados");
-  assert.equal(kit.items.length,9);
+  assert.equal(kit.items.filter(item=>!item.endsWith('· Precintado')).length,9);
   for(const size of ["10 × 10","20 × 20","20 × 45"])assert.ok(kit.items.some(item=>item.includes(size)));
-  assert.ok(kit.items.every(item=>item.endsWith("· 1 unidad")||item.endsWith("· 1 par")));
+  assert.ok(kit.items.every(item=>item.endsWith("· Precintado")||item.endsWith("· 1 unidad")||item.endsWith("· 1 par")));
   assert.ok(kit.items.some(item=>item.includes("talla L · 1 par")));
   assert.equal(section.groups.find(({title})=>title==="Material general").items.some(item=>item.startsWith("Kit de quemados")),false);
 });

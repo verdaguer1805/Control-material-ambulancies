@@ -1,4 +1,4 @@
-import { tsnuChecklistGroups, tsnuChecklistItemLabel } from './tsnu-checklist-catalog.mjs';
+import { tsnuChecklistGroups, tsnuChecklistItemLabel, tsnuChecklistPending } from './tsnu-checklist-catalog.mjs';
 import { SVB_LEFT_WALL_SECTIONS } from './svb-left-wall-data.mjs';
 import { SVB_FRONT_WALL_SECTIONS } from './svb-front-wall-data.mjs';
 import { SVB_RIGHT_ZONE_SECTIONS } from './svb-right-zone-data.mjs';
@@ -7,12 +7,15 @@ import { SVB_DOOR_SECTIONS } from './svb-door-data.mjs';
 import {BP_ITEMS} from './bp-operational.mjs';
 import {isSvbChecklist,svbRightSections} from '../public/checklists/svb-template.js';
 
+import {isSvbKitSeal} from '../public/checklists/svb-kit-seals.js';
+
 export const AUDIT_TYPES = ['TSNU', 'SVB', 'SVB 4x4', 'Polivalente', 'Logística'];
 export const AUDIT_STORAGE_KEY = 'cma_supervisor_vehicle_audits_v1';
 export const normalizeAuditVehicle = value => String(value || '').trim().toUpperCase();
 export const validAuditVehicle = value => /^[A-Z0-9][A-Z0-9-]{2,19}$/.test(normalizeAuditVehicle(value));
 export const validTsnuAuditVehicle = value => /^(?:VL|KB|KE|K|T)[0-9]+$/.test(normalizeAuditVehicle(value)) && validAuditVehicle(value);
 export function auditStartError(type, vehicle) {
+  if (type === 'TSNU' && tsnuChecklistPending(vehicle)) return 'B1103 · Checklist pendiente. Todavía no se puede iniciar esta auditoría.';
   if (type === 'TSNU' && !validTsnuAuditVehicle(vehicle)) return 'Introduce el indicativo completo, empezando por T, K, KE, KB o VL y seguido de números. No introduzcas solo números.';
   if (!validAuditVehicle(vehicle)) return 'Introduce el identificador del vehículo, por ejemplo T1733 o 5438.';
   return '';
@@ -53,7 +56,7 @@ export function refreshPendingAudit(draft) {
 export function markAuditGroupCorrect(draft, groupId) {
   const answers = {...draft.answers};
   for (const item of draft.catalog.filter(item => item.id.startsWith(`${groupId}:`))) {
-    if (answers[item.id] !== 'issue') answers[item.id] = 'ok';
+    if (!isSvbKitSeal(item.label) && answers[item.id] !== 'issue') answers[item.id] = 'ok';
   }
   return {...draft, answers, confirmedAt:null};
 }

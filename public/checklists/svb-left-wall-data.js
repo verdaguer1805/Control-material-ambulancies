@@ -1,3 +1,4 @@
+import {SVB_KIT_SEALS, preserveConfirmedKitSeals} from './svb-kit-seals.js';
 export const SVB_LEFT_WALL_SECTIONS = [
   {
     "id": 1,
@@ -129,6 +130,9 @@ export const SVB_LEFT_WALL_SECTIONS = [
   }
   , { id: 11, title: "Aspirador", items: ["Bolsa de aspirador de un solo uso · 1 unidad","Tubo de silicona para aspirador (1 metro) · 1 unidad","Sonda de aspiración controlada nº 6 · 1 unidad","Sonda de aspiración controlada nº 8 · 1 unidad","Sonda de aspiración controlada nº 10 · 1 unidad","Sonda de aspiración controlada nº 14 · 1 unidad","Sonda de aspiración controlada nº 16 · 1 unidad","Sonda de aspiración controlada nº 18 · 1 unidad","Cánula Yankauer · 1 unidad","Conexión en Y · 1 unidad"] }
 ];
+SVB_LEFT_WALL_SECTIONS.find(section=>section.id===2).items.push(SVB_KIT_SEALS.epi);
+SVB_LEFT_WALL_SECTIONS.find(section=>section.id===5).items.push(SVB_KIT_SEALS.ima);
+SVB_LEFT_WALL_SECTIONS.find(section=>section.id===7).items.push(SVB_KIT_SEALS.parto);
 SVB_LEFT_WALL_SECTIONS.find(section=>section.id===7).kit = {
   title:"Kit de parto", items:SVB_LEFT_WALL_SECTIONS.find(section=>section.id===7).items.slice(2)
 };
@@ -139,7 +143,7 @@ export function sectionStatus(section, answers) {
 }
 
 export function leftRequiredSections(sections, answers, confirmed) {
-  return sections.flatMap(section => {
+  return sections.map(section=>preserveConfirmedKitSeals(section,answers,confirmed)).flatMap(section => {
     if(section.id===9 && confirmed && Object.hasOwn(answers?.[9] || {},'Tubo de silicona para aspirador (1 metro) · 1 unidad') && !Object.hasOwn(answers?.[9] || {},'Tubo de silicona para aspirador (1 metro) · 3 unidades'))
       return [{...section,items:section.items.map(item=>item==='Tubo de silicona para aspirador (1 metro) · 3 unidades'?'Tubo de silicona para aspirador (1 metro) · 1 unidad':item)}];
     if(section.id!==11 || !confirmed)return [section];

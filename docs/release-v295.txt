@@ -1,0 +1,36 @@
+v295 — 2026-12-03
+
+SVB and SVB 4x4 add explicit Precintado: Sí / No for birth, burns,
+IMA and EPI kits, with matching new auditor catalogs and consultation.
+No is stored as the existing issue status; Yes uses ok. No new RPC,
+inventory quantity, stock write or network request is introduced.
+Bulk marking never answers or overwrites seals. Existing material IDs
+are unchanged. Frozen audit drafts retain their original catalog;
+confirmed unit checklists do not reopen for missing historical seal answers.
+Unsubmitted unit checklists retain all marks and require the new seal checks.
+Local browser tested bulk marking, No, reload/reopen, Yes and close.
+
+Lot 5 TSNU: K1375 added to Figueres; KE1401 and KE1402 moved from
+Figueres to Girona; KE1399 and KE1400 moved from Blanes to Figueres.
+Plate pairs remain unchanged. No plate invented for K1375.
+
+B1103 is reserved in Figueres as Checklist pendiente. Its own template is
+not operational. Configuration validation and audit start reject it;
+its catalogue is empty rather than falling back to Tango. Empty checklists
+cannot be submitted or treated as complete. Server catalogue active=false.
+
+Admin consultation includes five original photos and 31 numbered points
+(2 exterior, 2 rear, 1 chair, 8 right cabinet, 18 left interior).
+Points only display pending material/quantity text. No answers, audits,
+consumption, draft writes or server calls are added to the photo component.
+
+Supabase SQL results observed in editor 058f5917-f16f-4cfd-a43a-4b91c673aeb1:
+B1103 Figueres false; K1375 Figueres true;
+KE1399 / KE1400 Figueres true, Blanes false;
+KE1401 / KE1402 Girona true, Figueres false.
+SQL retains old catalogue rows and never changes historical shifts,
+warehouse assignments, device permissions, stock or withdrawals.
+
+Tests: complete Node suite, isolated PostgreSQL migration regression,
+production build, and browser photo consultation (points and close/back).
+The previously modified admin eagle image is excluded from this release.
