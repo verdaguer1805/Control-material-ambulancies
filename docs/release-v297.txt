@@ -1,0 +1,33 @@
+v297 - Actualitzacio del cens TSNU d'Olot - 04/12/2026
+
+Altes: T1647, T1648, T1649, Lot 5 / Olot / magatzem central d'Olot.
+Utilitzen el checklist Tango existent. No s'inventen matricules.
+Baixes del selector: T1737, T1739, T1742. Es conserva la classificacio
+historica TSNU/Olot, igual que T1741. No s'assignen al Lot 10.
+Els SQL corresponents han estat executats pel propietari i confirmats.
+Aquesta publicacio NO executa SQL ni modifica permisos o assignacions.
+
+El canvi funcional del client es limita a src/unit-checklist-config.mjs.
+La resta de fitxers de runtime nomes actualitzen v296 -> v297 per mantenir
+capcaleres, imports, navegacio i service worker coherents.
+No canvien claus d'emmagatzematge, plantilles ni logica d'enviament,
+consums, inoperativitats, permisos o recuperacio de treball pendent.
+
+Proves locals:
+- 474 proves Node correctes, 0 fallides.
+- Paquet net de publicacio: 469 proves correctes, 0 fallides (exclou
+  cinc proves locals alienes), compilacio Vite correcta. Avis de mida de
+  chunks >500KB ja existent; no error de compilacio.
+- PGlite aillat: baixes limitades al Lot 5, historics i altres lots intactes,
+  dues guardies antigues nomes amb metadata de tancament, reexecucio segura,
+  errors/conflictes reverteixen tota la transaccio.
+- PGlite aillat: tres altes Tango al central d'Olot, historics, permisos,
+  estoc i altres lots intactes; conflictes es rebutgen sense canvis.
+- Regressions del cens: seleccio per lot/zona, mateixa plantilla Tango,
+  lectura d'assignacions guardades sense escriure ni esborrar pendents.
+No s'han fet enviaments ficticis a produccio.
+
+Exclosos: public/falck-eagle-admin.png modificat previament, previews,
+informes locals, fitxers temporals i altres canvis aliens a aquesta versio.
+La publicacio no forca recarregues als mobils. Verificar el desplegament
+no equival a verificar que tots els dispositius offline ja s'han actualitzat.
