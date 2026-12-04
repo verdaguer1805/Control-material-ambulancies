@@ -7,6 +7,24 @@ export const SVB_KIT_SEALS = {
 };
 export const isSvbKitSeal = label => Object.values(SVB_KIT_SEALS).includes(label);
 
+export function leftKitForDisplay(section) {
+  if (section?.kit) return section.kit;
+  if (section?.id === 2) return {title:'Bolsa de EPI',items:section.items};
+  if (section?.id === 5) return {title:'Bolsa IMA',items:section.items.filter(item=>item.startsWith('Bolsa IMA')||item===SVB_KIT_SEALS.ima)};
+  return null;
+}
+
+// Presentation only: keep stored catalog order/IDs and saved answers unchanged.
+export function kitItemsForDisplay(items, kit) {
+  if (!kit) return items;
+  const seal = items.find(item => kit.items.includes(item) && isSvbKitSeal(item));
+  if (!seal) return items;
+  const first = items.findIndex(item => kit.items.includes(item));
+  const ordered = items.filter(item => item !== seal);
+  ordered.splice(first, 0, seal);
+  return ordered;
+}
+
 // A bulk material check must never invent a seal answer or overwrite it.
 export function markSvbMaterialsCorrect(items, answers = {}) {
   const next = {...answers};

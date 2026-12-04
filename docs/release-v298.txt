@@ -1,0 +1,17 @@
+v298 - Precintes primer dins del kit (2026-12-04)
+
+Abast: pantalles d'unitats SVB i SVB 4x4 compartides per tots els lots i zones.
+Part, cremats, IMA i EPI: pregunta Precintado Si/No immediatament sota el titol.
+Nomes ordre de presentacio: catalegs, IDs, claus de localStorage, respostes,
+payloads, enviaments, permisos i plantilles fixades no es modifiquen.
+No requereix SQL ni reinstal-lacio. No altera la logica d'actualitzacio.
+
+Verificacio previa:
+- 471 proves Node passades (suite versionada i dues proves noves de presentacio).
+- Navegador local: marques creades en pagina carregada v297 conservades en v298.
+- Precinte No i material Si conservats despres de marcar material en bloc,
+  recarregar, tancar pestanya i tornar-la a obrir.
+- Cremats: primera fila del grup verificada al navegador.
+- Els quatre precintes mantenen el conjunt exacte de materials i les claus.
+
+No inclou canvis de permisos Picornell ni la imatge admin modificada localment.
