@@ -1,4 +1,4 @@
-import {SVB_NOTE_LIMIT,svbNoteId,readSvbNotes,writeSvbNote} from './svb-incident-notes.js?v=300';
+import {SVB_NOTE_LIMIT,svbNoteId,readSvbNotes,writeSvbNote} from './svb-incident-notes.js?v=301';
 
 const unsaved = new Map();
 if (typeof window !== 'undefined') window.addEventListener('beforeunload',event=>{

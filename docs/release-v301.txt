@@ -1,0 +1,17 @@
+v301 — Nou unitats TSNU a Girona (2026-12-07)
+
+KE1389, KE1392, KE1393, KE1394, KE1396, T1709, T1711, T1712:
+de Blanes a Girona. T1730: de Figueres a Girona. Totes del Lot 5.
+
+SQL tsnu-girona-nine-2026-12-07.sql executat per l'usuari:
+nou files Girona actives i nou files de les zones anteriors inactives.
+No s'han eliminat files ni modificat guàrdies, respostes, consums,
+incidències, permisos, assignacions de magatzem o estocs.
+
+Selectors i catàleg local sincronitzats amb la base de dades.
+No es modifiquen plantilles de checklist ni es reinicien dades locals.
+Versions de la PWA, auditors i pàgines SVB sincronitzades a v301.
+
+La prova local de PostgreSQL comprova repetició segura, conservació
+d'històrics, bloqueig de conflictes i aïllament dels altres lots.
+La suite de publicació inclou els selectors, auditors i contextos guardats.
