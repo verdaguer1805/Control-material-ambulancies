@@ -1,0 +1,18 @@
+v303 — Consulta de dispositius actius per a supervisors (2026-12-07)
+
+Nou botó «Ver dispositivos activos» al panell de supervisió.
+Mateixa taula que gestió de dispositius, limitada al lot i zona de la
+sessió autoritzada. Filtre TSU / TSNU. Només permisos actius vigents.
+Sense botó Revocar, historial global ni selector d'altres zones.
+El servidor manté la prohibició de revocació per als supervisors.
+Propietari i gestors de lot (Picornell) conserven els permisos existents.
+
+SQL supervisor-device-readonly-v1.sql executat per l'usuari amb true.
+Lectura de definicions instal·lades: consulta limitada i revocació
+reservada a owner o delegació específica de gestió de lot.
+Cap modificació d'assignacions, inventaris, consums o checklists.
+No es modifiquen claus de dades locals ni plantilles començades.
+
+Proves locals: filtratge TSU/TSNU, zona/lot, permisos caducats i anònims,
+ambigüitat entre lots denegada, repetició SQL segura i cap escriptura.
+Versions de PWA, administració, auditors i pàgines SVB sincronitzades.

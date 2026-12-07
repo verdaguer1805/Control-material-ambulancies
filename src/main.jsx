@@ -6,6 +6,7 @@ import ReplenishmentPanel from './ReplenishmentPanel.jsx';
 import SupervisorConsumptionReview from './SupervisorConsumptionReview.jsx';
 import {replenishmentGroups,boundedReplenishment} from './replenishment.mjs';
 import {isReportsOnlyAccess,canReadAllReportZones,adminAccessLabel,canCorrectConsumption,canReadSystemStatus,canReadInoperability,hasLotManagement,canManageDevices,managementLots} from './admin-report-access.mjs';
+import {canViewDevices,isSupervisorDeviceView,deviceListRpc,supervisorDeviceRows} from './supervisor-device-view.mjs';
 import {canUnitDeclareInoperability} from './unit-operability.mjs';
 import { stockEntryQuantity } from "./stock-entry-quantity.mjs";
 import { reportUnitVisible, filterReportUnits } from "./report-unit-visibility.mjs";
@@ -1371,7 +1372,7 @@ function App() {
     const selected = svbAssignedGuard(localStorage.getItem(KEY.shift));
     if (!selected) return flash("No hay una guardia disponible para realizar el checklist");
     localStorage.setItem("cma_svb_checklist_context_v1", JSON.stringify({unit: displayUnit(assignedUnit), guardCode: selected.code, guardStartedAt: selected.start, guardEndsAt: selected.end, lot: assignedLot, zone: config.zone || unitZone(assignedUnit), checklist: "SVB", svbVariant: config.checklist}));
-    window.location.assign(new URL("./svb-zones.html?from=pwa-v302", window.location.href).href);
+    window.location.assign(new URL("./svb-zones.html?from=pwa-v303", window.location.href).href);
   }
   async function loadSystemStatus() {
     if(!canReadSystemStatus(adminAccess))return;
@@ -1691,6 +1692,10 @@ function App() {
     }
   }
   async function openDeviceManager() {
+    if (!canViewDevices(adminAccess)) return;
+    setDeviceAuditOpen(false);
+    setDeviceAudit([]);
+    setAuthorizedDevices([]);
     setDeviceLotFilter(hasLotManagement(adminAccess,'devices') ? adminAccess.management_lot : '');
     setDeviceZoneFilter('');
     setDeviceServiceFilter('all');
@@ -1698,7 +1703,7 @@ function App() {
     setDeviceManagerLoading(true);
     try {
       await ensureAnonymousSession();
-      const { data, error } = await supabase.rpc("list_authorized_devices_for_admin");
+      const { data, error } = await supabase.rpc(deviceListRpc(adminAccess));
       if (error) throw error;
       setAuthorizedDevices(Array.isArray(data) ? data : []);
       setDeviceManagerOpen(true);
@@ -1709,9 +1714,10 @@ function App() {
     }
   }
   async function refreshAuthorizedDevices() {
+    if (!canViewDevices(adminAccess)) return;
     setDeviceManagerLoading(true);
     try {
-      const { data, error } = await supabase.rpc("list_authorized_devices_for_admin");
+      const { data, error } = await supabase.rpc(deviceListRpc(adminAccess));
       if (error) throw error;
       setAuthorizedDevices(Array.isArray(data) ? data : []);
     } catch {
@@ -1721,6 +1727,7 @@ function App() {
     }
   }
   async function revokeAuthorizedDevice(device) {
+    if (!canManageDevices(adminAccess)) return;
     const expectedUnit=displayUnit(device.unit);
     const confirmation=prompt(
       `ATENCIÓN: vas a revocar el dispositivo de ${expectedUnit}.\n\nLote: ${device.lot}\nSupervisión: ${managedDeviceZone(device, LOTS) || 'Sin zona identificada'}\n\nEscribe ${expectedUnit} para confirmar:`,
@@ -1744,6 +1751,7 @@ function App() {
     }
   }
   async function loadDeviceAuthorizationAudit() {
+    if (!canManageDevices(adminAccess)) return;
     setDeviceManagerLoading(true);
     try {
       const {data,error}=await supabase.rpc('list_device_authorization_audit_for_admin');
@@ -3555,7 +3563,9 @@ function App() {
     setExportOpen(false);
   }
   const currentUnit = localStorage.getItem(KEY.unit),
-    visibleDevices = filterManagedDevices(authorizedDevices, deviceServiceFilter, showRevokedDevices, {lot:deviceLotFilter,zone:deviceZoneFilter}, LOTS),
+    visibleDevices = isSupervisorDeviceView(adminAccess)
+      ? supervisorDeviceRows(authorizedDevices,adminAccess,deviceServiceFilter)
+      : filterManagedDevices(authorizedDevices, deviceServiceFilter, showRevokedDevices, {lot:deviceLotFilter,zone:deviceZoneFilter}, LOTS),
     currentChecklistConfig = readUnitChecklist(localStorage, currentUnit, localStorage.getItem(KEY.lot)),
     currentGuard = guardState(currentUnit, localStorage.getItem(KEY.shift), new Date(guardTick)),
     currentGuardAlreadySubmitted = records.some(
@@ -3593,7 +3603,7 @@ function App() {
     <div className="app">
       <header className="header">
         <div className="header-copy">
-          <h1>Control de material <span className="app-version">v302</span></h1>
+          <h1>Control de material <span className="app-version">v303</span></h1>
           <small>
             {mode === "admin" ? "Administración" : currentChecklistConfig.service === 'TSNU' ? "Checklist TSNU" : "Registro de consumo"}
           </small>
@@ -4278,20 +4288,20 @@ function App() {
             </div>
           </div>
         )}
-        {deviceManagerOpen && (
+        {deviceManagerOpen && canViewDevices(adminAccess) && (
           <div className="modal-backdrop">
             <div className="card export-modal device-manager-modal">
               <div className="device-manager-heading">
                 <div>
                   <h2>Dispositivos oficiales</h2>
-                  <p className="muted">Solo estos dispositivos pueden enviar datos reales.</p>
+                  <p className="muted">{isSupervisorDeviceView(adminAccess) ? `Consulta de dispositivos activos · ${adminAccess.zone}. Sin permisos de revocación.` : 'Solo estos dispositivos pueden enviar datos reales.'}</p>
                 </div>
                 <span className="device-count">
                   {visibleDevices.filter((device) => device.active).length} activos
                 </span>
               </div>
               {!deviceAuditOpen && <div className="device-table-filters">
-              <label>Lote
+              {!isSupervisorDeviceView(adminAccess) && <><label>Lote
                 <select value={deviceLotFilter} onChange={e=>{setDeviceLotFilter(e.target.value);setDeviceZoneFilter('');}}>
                   {!hasLotManagement(adminAccess,'devices')&&<option value="">Todos los lotes</option>}{managementLots(adminAccess,Object.keys(LOTS)).map(name=><option key={name}>{name}</option>)}
                 </select>
@@ -4301,13 +4311,14 @@ function App() {
                   <option value="">Todas las zonas</option>{[...new Set(deviceLotFilter ? Object.keys(LOTS[deviceLotFilter] || {}) : Object.values(LOTS).flatMap(zones=>Object.keys(zones)))].sort((a,b)=>a.localeCompare(b)).map(name=><option key={name}>{name}</option>)}
                 </select>
               </label>
+              </>}
               <label>Tipo de dispositivo
                 <select value={deviceServiceFilter} onChange={e=>setDeviceServiceFilter(e.target.value)}>
-                  <option value="all">Todos</option><option value="TSU">TSU / Material supervisor</option><option value="TSNU">TSNU</option>
+                  <option value="all">Todos</option><option value="TSU">{isSupervisorDeviceView(adminAccess)?'TSU':'TSU / Material supervisor'}</option><option value="TSNU">TSNU</option>
                 </select>
               </label>
               </div>}
-              {!deviceAuditOpen && <label style={{display:'flex',alignItems:'center',gap:8}}><input style={{width:'auto'}} type="checkbox" checked={showRevokedDevices} onChange={e=>setShowRevokedDevices(e.target.checked)} />Mostrar revocados</label>}
+              {!deviceAuditOpen && adminCanManageDevices && <label style={{display:'flex',alignItems:'center',gap:8}}><input style={{width:'auto'}} type="checkbox" checked={showRevokedDevices} onChange={e=>setShowRevokedDevices(e.target.checked)} />Mostrar revocados</label>}
               <div className="device-table-scroll" tabIndex={0} aria-label="Lista de dispositivos; desplaza para ver todas las columnas">
                 {deviceAuditOpen ? (
                   !deviceAudit.length ? <p className="muted">Todavía no hay movimientos auditados.</p> :
@@ -4332,12 +4343,12 @@ function App() {
                       <td>
                         <div className="device-unit-action">
                           <strong>{displayUnit(device.unit)}</strong>
-                          {device.active && <button className="danger" onClick={() => revokeAuthorizedDevice(device)} disabled={deviceManagerLoading} aria-label={`Revocar ${device.unit}, dispositivo ${device.device_id}`}>Revocar</button>}
+                          {adminCanManageDevices && device.active && <button className="danger" onClick={() => revokeAuthorizedDevice(device)} disabled={deviceManagerLoading} aria-label={`Revocar ${device.unit}, dispositivo ${device.device_id}`}>Revocar</button>}
                         </div>
                         <small>ID: {device.device_id}</small>
                       </td>
-                      <td>{deviceServiceLabel(device.unit, device.lot)}</td>
-                      <td>{device.lot}<small>{managedDeviceZone(device, LOTS) || 'Sin zona identificada'}</small></td>
+                      <td>{device.service || deviceServiceLabel(device.unit, device.lot)}</td>
+                      <td>{device.lot}<small>{device.zone || managedDeviceZone(device, LOTS) || 'Sin zona identificada'}</small></td>
                       <td><strong>{device.active ? 'ACTIVO' : 'REVOCADO'}</strong></td>
                       <td title={`Activado: ${new Date(device.activated_at).toLocaleString('es-ES')}`}>{new Date(device.last_seen_at).toLocaleString('es-ES')}</td>
                     </tr>
@@ -4347,7 +4358,7 @@ function App() {
               <div className="toolbar">
                 {deviceAuditOpen ? <button className="secondary" onClick={()=>setDeviceAuditOpen(false)}>Volver a dispositivos</button> : <>
                   <button className="secondary" onClick={refreshAuthorizedDevices} disabled={deviceManagerLoading}>{deviceManagerLoading ? "Actualizando..." : "Actualizar"}</button>
-                  <button className="secondary" onClick={loadDeviceAuthorizationAudit} disabled={deviceManagerLoading}>Historial de autorizaciones</button>
+                  {adminCanManageDevices && <button className="secondary" onClick={loadDeviceAuthorizationAudit} disabled={deviceManagerLoading}>Historial de autorizaciones</button>}
                 </>}
                 <button className="primary" onClick={closeDeviceManager}>Cerrar</button>
               </div>
@@ -4895,9 +4906,9 @@ function App() {
                     Configurar códigos de acceso
                   </button>
                 )}
-                {adminCanManageDevices && (
+                {canViewDevices(adminAccess) && (
                   <button className="secondary" onClick={openDeviceManager} disabled={deviceManagerLoading}>
-                    Gestionar dispositivos
+                    {isSupervisorDeviceView(adminAccess)?'Ver dispositivos activos':'Gestionar dispositivos'}
                   </button>
                 )}
                 {!adminReportOnly && <button
@@ -5445,17 +5456,17 @@ function MobileAppRouter(){
   window.addEventListener('cma-mobile-role-changed',refresh);window.addEventListener('storage',storageChanged);window.addEventListener('hashchange',refresh);
   return()=>{window.removeEventListener('cma-mobile-role-changed',refresh);window.removeEventListener('storage',storageChanged);window.removeEventListener('hashchange',refresh);};
  },[]);
- if(routeMode==='worker'&&(role==='auditor'||setupIntent||unresolved))return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v302" provisional={setupIntent||unresolved}
+ if(routeMode==='worker'&&(role==='auditor'||setupIntent||unresolved))return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v303" provisional={setupIntent||unresolved}
   beforeAuthorize={()=>{const issue=unitProfileTransitionIssue(localStorage);if(issue)throw new Error(issue);}}
   onCancelSetup={state=>{returnFromAuditorSetup(localStorage,state,{provisional:setupIntent,unresolved:!!readMobileProfileTransition(localStorage)});setSetupIntent(false);setUnresolved(false);setRole(localStorage.getItem(AUDITOR_MODE_KEY));}}
   onAuthorized={profile=>{commitVerifiedAuditorRoute(localStorage,profile);setRole('auditor');setSetupIntent(false);setUnresolved(false);}}
   onLeave={()=>{localStorage.removeItem(AUDITOR_MODE_KEY);setSetupIntent(false);setUnresolved(false);setRole(null);}}/></React.Suspense>;
  return <App/>;
 }
-createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v302"/><MobileAppRouter /></>);
+createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v303"/><MobileAppRouter /></>);
 if ("serviceWorker" in navigator)
   addEventListener("load", () =>
-    navigator.serviceWorker.register("./sw.js?v=302", {
+    navigator.serviceWorker.register("./sw.js?v=303", {
       updateViaCache: "none",
     }),
   );
