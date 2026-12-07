@@ -1,5 +1,5 @@
-import {svbGuardStatus} from './svb-guard-window.js?v=299';
-import {rememberDailyReminderReceipt} from './checklist-daily-reminder.js?v=299';
+import {svbGuardStatus} from './svb-guard-window.js?v=300';
+import {rememberDailyReminderReceipt} from './checklist-daily-reminder.js?v=300';
 
 export const CHECKLIST_PENDING_PREFIX = 'cma_checklist_pending_v1:';
 export const CHECKLIST_PENDING_EVENT = 'cma:checklist-pending-changed';
@@ -64,7 +64,7 @@ export function checklistPendingLabel(row) {
 }
 export function checklistPendingText(row,now=new Date()) {
   if(row.corrupt)return 'No se puede leer el aviso de envío guardado. No borres los datos de la aplicación; avisa a supervisión.';
-  if(row.reason==='expired'||['SVB','BP'].includes(row.type)&&svbGuardStatus(row,now)==='expired')return 'El envío de esta guardia sigue sin confirmar y su plazo ha terminado. Las respuestas se conservan. Avisa a supervisión; no lo envíes como un checklist del turno nuevo.';
+  if(row.reason==='expired'||['SVB','BP','SL'].includes(row.type)&&svbGuardStatus(row,now)==='expired')return 'El envío de esta guardia sigue sin confirmar y su plazo ha terminado. Las respuestas se conservan. Avisa a supervisión; no lo envíes como un checklist del turno nuevo.';
   if(row.reason==='authorization')return 'El servidor no ha confirmado el checklist. Comprueba la autorización con supervisión. Las respuestas siguen guardadas; no borres los datos de la aplicación.';
   return 'El servidor todavía no ha confirmado el checklist. Las respuestas siguen guardadas en este móvil. Con cobertura, vuelve a pulsar Enviar checklist. No borres los datos de la aplicación.';
 }

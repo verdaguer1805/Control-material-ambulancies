@@ -1,18 +1,18 @@
-import{SVB_LEFT_WALL_SECTIONS as leftSections,sectionStatus,leftRequiredSections}from"./svb-left-wall-data.js?v=299";
-import{SVB_FRONT_WALL_SECTIONS as frontSections,frontSectionStatus,frontRequiredSections}from"./svb-front-wall-data.js?v=299";
-import{SVB_RIGHT_ZONE_SECTIONS as rightSections,rightZoneStatus}from"./svb-right-zone-data.js?v=299";
-import{svbGuardStatus,svbGuardLabel}from"./svb-guard-window.js?v=299";
-import{SVB_DOOR_SECTIONS as doorSections,doorSectionStatus,doorRequired}from"./svb-door-data.js?v=299";
-import{cabinStatus}from"./svb-cabin-data.js?v=299";
-import{readSvbVehicleAssignment,writeSvbVehicleAssignment}from"./svb-vehicle-assignment.js?v=299";
-import { installSvbSendReminder, svbAnswerSnapshot, svbReviewComplete, rememberSvbSubmission, svbSentSnapshotKey } from './svb-send-reminder.js?v=299';
-import { checklistFingerprint } from './checklist-send-reminder.js?v=299';
-import {unitSvbRightSections} from './svb-template.js?v=299';
-import {readChecklistPending,beginChecklistAttempt,failChecklistAttempt,confirmChecklistAttempt,checklistPendingText,checklistPendingLabel,showChecklistPendingDialog} from './checklist-pending.js?v=299';
+import{SVB_LEFT_WALL_SECTIONS as leftSections,sectionStatus,leftRequiredSections}from"./svb-left-wall-data.js?v=300";
+import{SVB_FRONT_WALL_SECTIONS as frontSections,frontSectionStatus,frontRequiredSections}from"./svb-front-wall-data.js?v=300";
+import{SVB_RIGHT_ZONE_SECTIONS as rightSections,rightZoneStatus}from"./svb-right-zone-data.js?v=300";
+import{svbGuardStatus,svbGuardLabel}from"./svb-guard-window.js?v=300";
+import{SVB_DOOR_SECTIONS as doorSections,doorSectionStatus,doorRequired}from"./svb-door-data.js?v=300";
+import{cabinStatus}from"./svb-cabin-data.js?v=300";
+import{readSvbVehicleAssignment,writeSvbVehicleAssignment}from"./svb-vehicle-assignment.js?v=300";
+import { installSvbSendReminder, svbAnswerSnapshot, svbReviewComplete, rememberSvbSubmission, svbSentSnapshotKey } from './svb-send-reminder.js?v=300';
+import { checklistFingerprint } from './checklist-send-reminder.js?v=300';
+import {unitSvbRightSections} from './svb-template.js?v=300';
+import {readChecklistPending,beginChecklistAttempt,failChecklistAttempt,confirmChecklistAttempt,checklistPendingText,checklistPendingLabel,showChecklistPendingDialog} from './checklist-pending.js?v=300';
 let submitting = false;
-import {withRequestDeadline,REQUEST_TIMEOUT_MESSAGE} from './request-deadline.js?v=299';
+import {withRequestDeadline,REQUEST_TIMEOUT_MESSAGE} from './request-deadline.js?v=300';
 
-document.querySelector(".head h1 small").textContent="v299";
+document.querySelector(".head h1 small").textContent="v300";
 
 // Retain the existing controls/handlers while making the send action prominent.
 const fixedPanel=document.createElement('section'),scrollPanel=document.createElement('section');
@@ -59,7 +59,9 @@ function render(){
  button.classList.toggle("hidden",false);button.disabled=!complete || submitting;
  const confirmed=Boolean(localStorage.getItem(`cma_svb_submitted_v1:${scope}:${vehicle}`));
  const sentSnapshot=localStorage.getItem(svbSentSnapshotKey(context,vehicle));
- const changed=confirmed && sentSnapshot && sentSnapshot!==checklistFingerprint(svbAnswerSnapshot(localStorage,context,vehicle));
+ let currentSnapshot;
+ try{currentSnapshot=svbAnswerSnapshot(localStorage,context,vehicle);}catch{button.disabled=true;byId('submitStatus').textContent='No se pueden leer las observaciones guardadas. Las marcas se conservan. No borres datos; avisa a supervisión.';return;}
+ const changed=confirmed && sentSnapshot && sentSnapshot!==checklistFingerprint(currentSnapshot);
  button.textContent=confirmed?"Reenviar checklist actualizado":"Finalizar y enviar checklist";
  if(!submitting)byId("submitStatus").textContent=pending||(complete?(confirmed&&!changed?"✓ Checklist enviado y confirmado correctamente.":changed?"Hay cambios pendientes de enviar.":"Todas las zonas revisadas. Falta enviar."):"Completa las cinco zonas para poder enviarlo.");
 }
@@ -69,7 +71,8 @@ byId("submitChecklist").onclick=async()=>{
  const button=byId("submitChecklist"),status=byId("submitStatus");
  if(submitting)return;
  if(!["current","upcoming"].includes(svbGuardStatus(context))){render();return}
- const answers=svbAnswerSnapshot(localStorage,context,vehicle),confirmed=Boolean(localStorage.getItem(`cma_svb_submitted_v1:${scope}:${vehicle}`));
+ let answers;try{answers=svbAnswerSnapshot(localStorage,context,vehicle);}catch{showChecklistPendingDialog('No se pueden leer las observaciones guardadas. No se ha enviado nada. No borres datos; avisa a supervisión.',checklistPendingLabel(pendingScope()));return;}
+ const confirmed=Boolean(localStorage.getItem(`cma_svb_submitted_v1:${scope}:${vehicle}`));
  if(!svbReviewComplete(answers,confirmed)){render();return}
  submitting=true;button.disabled=true;byId("changeVehicle").disabled=true;status.textContent="Enviando checklist...";
  let attempt,receivedAt;

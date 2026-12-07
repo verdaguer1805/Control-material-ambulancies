@@ -1,11 +1,13 @@
 import { tsnuChecklistGroups, tsnuChecklistItemLabel } from './tsnu-checklist-catalog.mjs';
 import {isB1103Checklist} from './b1103-provisional.mjs';
+import {B1103_CURRENT_VERSION} from './b1103-revised.mjs';
 import { SVB_LEFT_WALL_SECTIONS } from './svb-left-wall-data.mjs';
 import { SVB_FRONT_WALL_SECTIONS } from './svb-front-wall-data.mjs';
 import { SVB_RIGHT_ZONE_SECTIONS } from './svb-right-zone-data.mjs';
 import { SVB_CABIN_ITEMS } from './svb-cabin-data.mjs';
 import { SVB_DOOR_SECTIONS } from './svb-door-data.mjs';
 import {BP_ITEMS} from './bp-operational.mjs';
+import {SL_ITEMS} from './sl-checklist.mjs';
 import {isSvbChecklist,svbRightSections} from '../public/checklists/svb-template.js';
 
 import {isSvbKitSeal} from '../public/checklists/svb-kit-seals.js';
@@ -22,8 +24,9 @@ export function auditStartError(type, vehicle) {
 }
 export const isAuditSupervisor = value => /^Material supervisor\s*·\s*\S/i.test(value || '') || /^SUPERVISOR_\S/i.test(value || '');
 export function auditGroups(type, vehicle='') {
+  if(type==='Logística')return [...new Set(SL_ITEMS.map(i=>i.section))].map(title=>({id:SL_ITEMS.find(i=>i.section===title).id.split(':')[0],title,items:SL_ITEMS.filter(i=>i.section===title).map(i=>i.label)}));
   if(type==='Polivalente')return [...new Set(BP_ITEMS.map(i=>i.section))].map((title,index)=>({id:`bp-${index}`,title,items:BP_ITEMS.filter(i=>i.section===title).map(i=>i.label)}));
-  if (type === 'TSNU') return tsnuChecklistGroups(vehicle).map(([title, items], index) => ({id:`tsnu-${index}`, title, items:items.map(tsnuChecklistItemLabel)}));
+  if (type === 'TSNU') return tsnuChecklistGroups(vehicle,B1103_CURRENT_VERSION).map(([title, items], index) => ({id:`tsnu-${index}`, title, items:items.map(tsnuChecklistItemLabel)}));
   if (!isSvbChecklist(type)) return [];
   const groups = [];
   for (const [zone, sections] of [['Zona izquierda', SVB_LEFT_WALL_SECTIONS], ['Zona frontal', SVB_FRONT_WALL_SECTIONS], ['Zona derecha', svbRightSections(type)], ['Puerta corredera izquierda', SVB_DOOR_SECTIONS]]) {
@@ -36,15 +39,16 @@ export function auditGroups(type, vehicle='') {
   return groups;
 }
 export function auditItems(type, vehicle='') {
+  if(type==='Logística')return SL_ITEMS.map(i=>({...i}));
   if(type==='Polivalente')return BP_ITEMS.map(i=>({...i}));
   return auditGroups(type,vehicle).flatMap(group => group.items.map((label, index) => ({id:`${group.id}:${index}`, label, section:group.title})));
 }
 export function auditComplete(draft) {
   const items = draft?.catalog || [];
-  return validAuditVehicle(draft?.vehicle) && ['TSNU','SVB','SVB 4x4','Polivalente'].includes(draft?.type) && items.length > 0 && items.every(item => ['ok','issue'].includes(draft.answers?.[item.id]));
+  return validAuditVehicle(draft?.vehicle) && AUDIT_TYPES.includes(draft?.type) && items.length > 0 && items.every(item => ['ok','issue'].includes(draft.answers?.[item.id]));
 }
 export function refreshPendingAudit(draft) {
-  if (draft.confirmedAt || isSvbChecklist(draft.type) || (draft.type==='TSNU' && isB1103Checklist(draft.vehicle))) return draft;
+  if (draft.confirmedAt || draft.type==='Logística' || isSvbChecklist(draft.type) || (draft.type==='TSNU' && isB1103Checklist(draft.vehicle))) return draft;
   const catalog=auditItems(draft.type,draft.vehicle),answers={},notes={};
   for(const item of catalog){
     const previous=draft.catalog.find(old=>(draft.type==='Polivalente'?old.id===item.id:old.section===item.section) && old.label===item.label);

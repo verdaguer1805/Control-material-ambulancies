@@ -1,0 +1,35 @@
+SL + observaciones comunes — integración local 07/12/2026
+
+Publicación conjunta solicitada por el usuario. Todavía NO publicada.
+Observaciones TSNU: el usuario confirmó ambos indicadores true del SQL.
+SL: el usuario confirmó los cuatro indicadores true del SQL.
+B1103 v2 añadida después a petición del usuario; dos indicadores true del SQL confirmados.
+
+SL: 92 elementos, 10 secciones, solo material/equipamiento de la guía aprobada.
+Unidad y auditor utilizan el mismo catálogo. Correcto/Incidencia con botones
+verdes/rojos, nota opcional de 50 caracteres. Sin fotos inventadas.
+Persistencia por lote/zona/unidad/guardia/vehículo. Borrador con catálogo propio.
+Petición congelada antes de enviar, ID estable, plazo de espera limitado,
+aviso persistente, reintento sin duplicados. Cambio de guardia conserva el anterior.
+SQL: tabla nueva con RLS, RPC con autorización vigente, guardia, catálogo y
+validación de notas. No modifica inventarios, asignaciones ni registros anteriores.
+Informe SL reutiliza las comprobaciones del informe BP instalado sin alterarlo.
+Extensión mínima de tipos permitidos en auditorías; conserva las funciones actuales.
+Las SL aparecen identificadas en el Excel de checklists con sus incidencias/notas;
+no se atribuyen zonas SVB ficticias. Pendientes SL solo desde 07/12/2026.
+Recordatorio de las 11 local, sin consultas adicionales; TSNU sigue excluido.
+
+Pruebas:
+- SQL aislado PGlite: instalación repetida, catálogo/50 caracteres, identidad,
+  permisos y caducidad, reintento idéntico, conflicto sin sobrescritura, informe
+  de solo lectura y límites de ámbito, supervisor y auditor con funciones reales.
+- Una auditoría SVB iniciada antes de la migración conserva marcas y notas y
+  finaliza después. Existencias y movimientos sin cambios.
+- Navegador local con el componente real SlUnitChecklist: servidor simulado
+  guarda pero pierde respuesta; cerrar/reabrir recupera 92 marcas y nota;
+  reintentar confirma; nueva recarga mantiene confirmación y nota.
+- Código frontend compilado correctamente; aviso preexistente de tamaño de chunks.
+
+Limitaciones: pruebas locales, no envíos de prueba a producción ni a móviles reales.
+La SQL desplegada debe superar sus guardas antes de publicar la versión conjunta.
+No se garantiza que móviles desconectados actualicen al mismo tiempo.

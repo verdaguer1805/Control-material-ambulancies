@@ -3,6 +3,7 @@ import {PGlite} from '../tmp/warehouse-db-test/node_modules/@electric-sql/pglite
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {tsnuChecklistItems} from '../src/tsnu-checklist-catalog.mjs';
+import {B1103_CURRENT_VERSION} from '../src/b1103-revised.mjs';
 const db=new PGlite(),lot='Lot 5 · Girona - Alt Maresme';
 const user='00000000-0000-4000-8000-000000000001',other='00000000-0000-4000-8000-000000000002';
 const shift='10000000-0000-4000-8000-000000000001',op='20000000-0000-4000-8000-000000000001';
@@ -41,6 +42,13 @@ try{
  const roster=(await db.query("select get_admin_report_data($1,'Figueres',current_date,current_date) r",[lot])).rows[0].r;
  assert.ok(roster.some(r=>r.unit==='B1103'));
  await db.query('select start_tsnu_shift($1,now())',[shift]);
+ const begunBeforeV2=(await db.query('select * from tsnu_shift_sessions where id=$1',[shift])).rows[0];
+ await db.exec(source('b1103-photo-v2.sql'));
+ const afterV2=(await db.query("select pg_get_functiondef('submit_tsnu_checklist(uuid,jsonb)'::regprocedure) d")).rows[0].d;
+ const v2Branch=source('b1103-photo-v2.sql').match(/\$branch\$([\s\S]*?)\$branch\$/)[1];
+ assert.equal(afterV2.replace(v2Branch,''),afterDefinition);
+ await db.exec(source('b1103-photo-v2.sql'));
+ assert.deepEqual((await db.query('select * from tsnu_shift_sessions where id=$1',[shift])).rows[0],begunBeforeV2);
  assert.equal((await db.query('select warehouse_id from tsnu_shift_sessions where id=$1',[shift])).rows[0].warehouse_id,'lot5_figueres_central');
  await assert.rejects(submit({}),/INCOMPLETE_CHECKLIST/);
  const missing={...answers};delete missing[Object.keys(missing)[0]];
@@ -60,7 +68,8 @@ try{
  assert.equal((await db.query('select count(*)::int n from tsnu_withdrawals')).rows[0].n,1);
  assert.equal((await db.query('select count(*)::int n from stock_movements')).rows[0].n,1);
  await db.exec(`create function admin_can_access_zone(text) returns boolean language sql as $$select $1='Figueres'$$;`);
- await db.exec(source('admin-tsnu-reports-v1.sql'));
+ // Match the installed report's compact spacing; identical report semantics.
+ await db.exec(source('admin-tsnu-reports-v1.sql').replace("'checklist_answers', s.checklist_answers","'checklist_answers',s.checklist_answers"));
  const report=(await db.query("select get_tsnu_report_data($1,'Figueres',current_date,current_date) r",[lot])).rows[0].r;
  assert.equal(report.shifts.length,1);assert.equal(report.shifts[0].unit,'B1103');
  assert.equal(report.shifts[0].warehouse,'Figueres');assert.deepEqual(report.shifts[0].checklist_answers,answers);
@@ -70,9 +79,26 @@ try{
  await db.query('select finish_tsnu_shift($1,now())',[shift]);
  assert.deepEqual((await submit(answers)).rows[0].r.checklist_answers,answers);
  await assert.rejects(db.query('select append_tsnu_withdrawal(gen_random_uuid(),$1,$2::jsonb)',[shift,'{"Gasas":1}']),/INVALID_OPEN_SHIFT/);
+ // New v2 checklist and 50-character note, keeping v1 receipt and all stock unchanged.
+ await db.exec(source('checklist-observations-v1.sql'));
+ const newShift='10000000-0000-4000-8000-000000000003';
+ await db.query('select start_tsnu_shift($1,now())',[newShift]);
+ const revised=Object.fromEntries(tsnuChecklistItems('B1103',B1103_CURRENT_VERSION).map(k=>[k,'ok'])),first=Object.keys(revised)[0];
+ revised[first]='issue';const note={[first]:'Revisar cierre'};
+ const submitV2=()=>db.query('select submit_tsnu_checklist_with_notes($1,$2::jsonb,$3::jsonb) r',[newShift,JSON.stringify(revised),JSON.stringify(note)]);
+ const incomplete={...revised};delete incomplete[first];
+ await assert.rejects(db.query('select submit_tsnu_checklist($1,$2::jsonb)',[newShift,JSON.stringify(incomplete)]),/INCOMPLETE_CHECKLIST/);
+ await db.query("select set_config('test.uid',$1,false)",[other]);await assert.rejects(submitV2(),/INVALID_OPEN_SHIFT/);
+ await db.query("select set_config('test.uid',$1,false)",[user]);
+ const gotV2=(await submitV2()).rows[0].r;assert.equal(gotV2.checklist_version,B1103_CURRENT_VERSION);
+ assert.deepEqual(gotV2.checklist_answers,revised);assert.deepEqual(gotV2.checklist_notes,note);
+ assert.deepEqual((await submitV2()).rows[0].r,gotV2);
+ assert.deepEqual((await submit(answers)).rows[0].r.checklist_answers,answers);
+ assert.equal((await db.query("select quantity from warehouse_inventory where warehouse_id='lot5_figueres_central'")).rows[0].quantity,17);
+ await db.query('select finish_tsnu_shift($1,now())',[newShift]);
  // A conflicting new warehouse assignment aborts without resetting any history.
  await db.exec("update tsnu_unit_assignments set warehouse_id='lot5_olot_central' where unit='B1103'");
  await assert.rejects(db.exec(migration),/B1103_ASSIGNMENT_REVIEW_REQUIRED/);await db.exec('rollback');
  assert.equal((await db.query('select count(*)::int n from tsnu_withdrawals')).rows[0].n,1);
- console.log('PASS B1103: 31 points, scope/auth, replay, central-only stock debit once, roster, history and migration rollback.');
+ console.log('PASS B1103 v1/v2: old started shift/answers preserved; revised 26 answers and notes; scope/auth; exact retries; migration twice; stock unchanged by upgrade; old reports and consumption intact.');
 }finally{await db.close();}

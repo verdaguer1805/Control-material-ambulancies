@@ -44,7 +44,8 @@ test('TSNU variants reflect their own catalogs and BP is available for reference
   assert.equal(neonatal.groups[0].items.length,11);
   assert.ok(neonatal.groups[0].items.every(item=>item.endsWith(' · 1 unidad')));
   assert.deepEqual(items('Polivalente'), []);
-  assert.deepEqual(items('Logística'), []);
+  assert.equal(items('Logística').length, 92);
+  assert.ok(items('Logística').includes('Talla estéril · 1 unidad'));
   assert.equal(filterChecklistReference(checklistReferenceSections('T'), '', 'cajón 2').length, 1);
   for (const [type,unit,count] of [['T','T1733',27], ['K','K1376',24], ['KE','KE1384',24]]) {
     const expected = tsnuChecklistGroups(unit).flatMap(([, rows]) => rows.map(tsnuChecklistItemLabel));

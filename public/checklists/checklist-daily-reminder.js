@@ -10,7 +10,7 @@ const parts=date=>Object.fromEntries(MADRID.formatToParts(date).map(part=>[part.
 const text=value=>typeof value==='string'&&value.trim().length>0;
 const timestamp=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)&&Number.isFinite(Date.parse(value));
 function canonicalScope(value){
- if(!value||FIELDS.some(field=>!text(value[field]))||!['SVB','BP'].includes(value.type))return null;
+ if(!value||FIELDS.some(field=>!text(value[field]))||!['SVB','BP','SL'].includes(value.type))return null;
  const period=svbGuardPeriod(value.guardStartedAt);
  if(!period||period.code!==value.guardCode)return null;
  return {...Object.fromEntries(FIELDS.map(field=>[field,value[field]])),guardStartedAt:period.start};
@@ -23,7 +23,8 @@ export function dailyReminderScope(config={},now=new Date()){
  try{
   if(!config||typeof config!=='object')return null;
   const {lot,zone,unit,service,checklist,shift,role='unit'}=config;
-  if(role!=='unit'||service!=='TSU'||![lot,zone,unit].every(text)||!['SVB','SVB 4x4','Polivalente','BP'].includes(checklist))return null;
+  if(role!=='unit'||service!=='TSU'||![lot,zone,unit].every(text)||!['SVB','SVB 4x4','Polivalente','BP','Logística'].includes(checklist))return null;
+  if(checklist==='Logística'&&!/^SL\d+$/i.test(unit))return null;
   if(/^SUPERVISOR_|^Material supervisor(?:\s*·|$)/i.test(unit))return null;
   const instant=new Date(now);if(!Number.isFinite(+instant))return null;
   const guard=svbAssignedGuard(shift,instant);
@@ -31,7 +32,7 @@ export function dailyReminderScope(config={},now=new Date()){
   const start=parts(new Date(guard.start)),current=parts(instant);
   // Compare Madrid civil dates, not just the hour: 00:30 still belongs to yesterday's 24h guard.
   if(`${current.year}${current.month}${current.day}${current.hour}`<`${start.year}${start.month}${start.day}11`)return null;
-  return {lot,zone,unit,type:['BP','Polivalente'].includes(checklist)?'BP':'SVB',guardCode:guard.code,guardStartedAt:guard.start};
+  return {lot,zone,unit,type:checklist==='Logística'?'SL':['BP','Polivalente'].includes(checklist)?'BP':'SVB',guardCode:guard.code,guardStartedAt:guard.start};
  }catch{return null;}
 }
 
@@ -134,6 +135,7 @@ export function readDailyReminderState(storage,scope){
   // A properly scoped server receipt supersedes ambiguous legacy local metadata.
   if(receipts.some(row=>sameScope(row,value)))return 'confirmed';
   if(value.type==='SVB')return hasUnscopedLegacySvbMarker(storage,value,keys)?'unknown':'unconfirmed';
+  if(value.type==='SL')return 'unconfirmed'; // SL always writes the scoped server receipt above.
   return legacyBpConfirmation(storage,value,keys)?'confirmed':'unconfirmed';
  }catch{return 'unknown';}
 }

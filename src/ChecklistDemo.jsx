@@ -7,7 +7,10 @@ import "./checklist-demo.css";
 import { materialDisplayName } from "./material-display.mjs";
 import { tsnuChecklistGroups, tsnuChecklistLabel, tsnuChecklistItemLabel } from './tsnu-checklist-catalog.mjs';
 import {isB1103Checklist} from './b1103-provisional.mjs';
+import {B1103_CURRENT_VERSION} from './b1103-revised.mjs';
 import B1103ChecklistReferenceMap from './B1103ChecklistReferenceMap.jsx';
+import ChecklistObservation from './ChecklistObservation.jsx';
+import {checklistIssueNotes} from './checklist-observation.mjs';
 import { checklistItems } from './checklist-demo.mjs';
 import { showChecklistSendReminder } from '../public/checklists/checklist-send-reminder.js';
 import {showChecklistPendingDialog,dismissChecklistPendingDialog} from '../public/checklists/checklist-pending.js';
@@ -39,7 +42,7 @@ export default function ChecklistDemo({ unit, lot, zone, warehouse, shift, repor
   useEffect(() => { if(!notice) return; const timer=setTimeout(()=>setNotice(""),4000); return ()=>clearTimeout(timer); },[notice]);
   useEffect(() => {
     if (!open) { completionPrompted.current=false; return; }
-    if (!draft || completionPrompted.current || !checklistItems(draft).every(item => ['ok','issue'].includes(draft.answers?.[item]))) return;
+    if (!draft || completionPrompted.current || !checklistItems(draft).every(item => draft.answers?.[item]==='ok')) return;
     completionPrompted.current=true;
     return showChecklistSendReminder('first', finish);
   }, [open,draft]);
@@ -95,7 +98,7 @@ export default function ChecklistDemo({ unit, lot, zone, warehouse, shift, repor
       const sessionId = daily ? `${Date.now()}-${Math.random().toString(36).slice(2)}` : undefined;
       const startedAt = new Date().toISOString();
       const sessionDate = production && daily ? today() : date;
-      const identity = { unit,lot,zone,warehouse,date:sessionDate,service: daily ? "TSNU" : "TSU",vehicleType: assignedChecklist || vehicleType,shift: daily ? "" : shift || "07:00",sessionId,startedAt };
+      const identity = { unit,lot,zone,warehouse,date:sessionDate,service: daily ? "TSNU" : "TSU",vehicleType: assignedChecklist || vehicleType,shift: daily ? "" : shift || "07:00",sessionId,startedAt,...(isB1103Checklist(unit)?{checklistVersion:B1103_CURRENT_VERSION}:{}) };
       if(production&&daily){const id=newOperationId(),next={...identity,sessionId:id,id,answers:{},completed:false};queueTsnuOperation(localStorage,{localId:`start:${id}`,type:'start',shiftId:id,at:next.startedAt});saveTsnuShift(localStorage,next);setActiveShift(next);setDraft(next);setOpen(true);void syncProduction();return;}
       const existing = daily ? null : readDemo(localStorage).find((r) => demoKey(r) === demoKey(identity));
       const next = { answers: {}, notes: {}, completed:false, ...existing, ...identity, phase: daily ? "open" : phase };
@@ -115,7 +118,7 @@ export default function ChecklistDemo({ unit, lot, zone, warehouse, shift, repor
     if(finishLock.current)return;
     if(expireLocalShift()) {void syncProduction();return;}
     finishLock.current=true;setBusy(true);
-    try { const result=completeDemo(draft); if(production){queueTsnuOperation(localStorage,{localId:`checklist:${result.sessionId}`,type:'checklist',shiftId:result.sessionId,answers:result.answers,unit,lot,zone,startedAt:result.startedAt});saveTsnuShift(localStorage,result);}else saveDemo(localStorage,result); setActiveShift(result); setMaterial({}); setOpen(false); if(production){setNotice("Checklist guardado en este dispositivo. Comprobando el envío...");await syncProduction();const pending=readTsnuOutbox(localStorage).some(row=>row.shiftId===result.sessionId&&row.type==='checklist');setNotice(pending?'':"Checklist enviado y confirmado correctamente.");if(pending){pendingWarningShown.current=true;showChecklistPendingDialog(tsnuPendingMessage,`${unit} · ${result.date}`);}}else setNotice("Checklist guardado correctamente"); }
+    try { const result=completeDemo(draft); if(production){queueTsnuOperation(localStorage,{localId:`checklist:${result.sessionId}`,type:'checklist',shiftId:result.sessionId,answers:result.answers,notes:checklistIssueNotes(result),unit,lot,zone,startedAt:result.startedAt});saveTsnuShift(localStorage,result);}else saveDemo(localStorage,result); setActiveShift(result); setMaterial({}); setOpen(false); if(production){setNotice("Checklist guardado en este dispositivo. Comprobando el envío...");await syncProduction();const pending=readTsnuOutbox(localStorage).some(row=>row.shiftId===result.sessionId&&row.type==='checklist');setNotice(pending?'':"Checklist enviado y confirmado correctamente.");if(pending){pendingWarningShown.current=true;showChecklistPendingDialog(tsnuPendingMessage,`${unit} · ${result.date}`);}}else setNotice("Checklist guardado correctamente"); }
     catch(e) { setNotice(e.message || "No se ha podido guardar la prueba."); }
     finally {finishLock.current=false;setBusy(false);}
   }
@@ -176,10 +179,10 @@ export default function ChecklistDemo({ unit, lot, zone, warehouse, shift, repor
     </div>}
     {open && draft && <Modal title={`Checklist de material${production?'':' · PRUEBA'}`} close={()=>setOpen(false)} footer={<button className="primary" disabled={busy} onClick={finish}>{busy?'Enviando...':production?'Enviar checklist':'Guardar checklist de prueba'}</button>}>
       <p><strong>{unit} · {draft.date} · {daily ? `TSNU · ${tsnuChecklistLabel(draft.unit)}` : draft.vehicleType === "TSU" ? "SVB" : draft.vehicleType}</strong><br/>{production?'Comprueba todos los elementos antes de enviar.':'Lista provisional de prueba.'}</p>
-      {daily&&isB1103Checklist(draft.unit)?<B1103ChecklistReferenceMap answers={draft.answers} onChange={(item,value)=>edit(item,'answers',value)} disabled={busy}/>: (daily ? tsnuChecklistGroups(draft.unit) : [["Material",DEMO_ITEMS]]).map(([group,items])=><section key={group}><h3 className="checklist-group-title">{group}</h3>{items.map(item=><div className={`checklist-item ${draft.answers[item]==='ok'?'checklist-row-ok':draft.answers[item]==='issue'?'checklist-row-issue':''}`} key={item}><strong>{daily ? tsnuChecklistItemLabel(item) : item}</strong><div className="checklist-choices">
+      {daily&&isB1103Checklist(draft.unit)?<B1103ChecklistReferenceMap version={draft.checklistVersion || 'tsnu-b1103-provisional-v1'} answers={draft.answers} notes={draft.notes||{}} onNoteChange={(item,value)=>edit(item,'notes',value)} onChange={(item,value)=>edit(item,'answers',value)} disabled={busy}/>: (daily ? tsnuChecklistGroups(draft.unit) : [["Material",DEMO_ITEMS]]).map(([group,items])=><section key={group}><h3 className="checklist-group-title">{group}</h3>{items.map(item=><div className={`checklist-item ${draft.answers[item]==='ok'?'checklist-row-ok':draft.answers[item]==='issue'?'checklist-row-issue':''}`} key={item}><strong>{daily ? tsnuChecklistItemLabel(item) : item}</strong><div className="checklist-choices">
         <button title="Correcto" aria-label={`${item}: correcto`} aria-pressed={draft.answers[item]==="ok"} className={draft.answers[item]==="ok"?"checklist-ok":"checklist-ok checklist-unselected"} onClick={()=>edit(item,"answers","ok")}>✓</button>
         <button title="Incidencia" aria-label={`${item}: incidencia`} aria-pressed={draft.answers[item]==="issue"} className={draft.answers[item]==="issue"?"checklist-issue":"checklist-issue checklist-unselected"} onClick={()=>edit(item,"answers","issue")}>✕</button>
-      </div></div>)}</section>)}
+      </div>{draft.answers[item]==='issue'&&<ChecklistObservation label={daily?tsnuChecklistItemLabel(item):item} value={draft.notes?.[item]||''} disabled={busy} onChange={value=>edit(item,'notes',value)}/>}</div>)}</section>)}
     </Modal>}
     {closeOpen && <Modal title="Finalizar guardia" close={()=>setCloseOpen(false)} footer={<button className="danger" onClick={finishShift}>Finalizar guardia</button>}><p>¿Seguro que quieres finalizar la guardia? Después deberás iniciar una nueva guardia y realizar otro checklist.</p>{Object.values(material).some(Number)&&<p className="checklist-pending-warning">Hay material seleccionado pendiente de enviar.</p>}</Modal>}
     {recoveryOpen&&<Modal title="Recuperación supervisada" close={()=>{setRecoveryOpen(false);setRecoveryPin("");}} footer={<button className="danger" disabled={syncing||!recoveryPin} onClick={recoverTsnuShift}>{syncing?"Recuperando...":"Confirmar recuperación"}</button>}><p>Solo se aislará la sesión TSNU con error. Los movimientos ya confirmados, las demás sesiones y las demás unidades se conservarán.</p><label>PIN de supervisión<input type="password" inputMode="numeric" autoComplete="new-password" value={recoveryPin} onChange={e=>setRecoveryPin(e.target.value.replace(/\D/g,"").slice(0,12))}/></label></Modal>}

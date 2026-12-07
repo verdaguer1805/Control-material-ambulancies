@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {tsnuChecklistType,tsnuChecklistLabel,tsnuChecklistItems} from '../src/tsnu-checklist-catalog.mjs';
 import {isB1103Checklist,b1103PointKey} from '../src/b1103-provisional.mjs';
 import {B1103_PHOTO_DRAFT} from '../src/b1103-photo-draft.mjs';
+import {B1103_CURRENT_VERSION} from '../src/b1103-revised.mjs';
 import {TSNU_UNITS,validateUnitChecklist,tsnuWarehouse} from '../src/unit-checklist-config.mjs';
 import {auditStartError,auditItems,auditComplete,refreshPendingAudit} from '../src/vehicle-audit.mjs';
 import {completeDemo,checklistStatus} from '../src/checklist-demo.mjs';
@@ -23,7 +24,7 @@ test('B1103 has exactly one provisional item at each of its 31 photo points',()=
  assert.deepEqual(items,B1103_PHOTO_DRAFT.flatMap(z=>z.points.map(([id])=>b1103PointKey(z,id))));
  assert.ok(items.every(item=>item.endsWith('Pendiente · 1 unidad')));
  assert.ok(CHECKLIST_REFERENCE_TYPES.some(([id])=>id==='B1103'));
- assert.equal(checklistReferenceSections('B1103').length,31);
+ assert.equal(checklistReferenceSections('B1103').length,25);
 });
 test('assignment requires correct lot/zone and warehouse, B1103 can start',()=>{
  const input={lot,zone:'Figueres',unit:'B1103',service:'TSNU',warehouse:'Figueres',warehouseId:'lot5_figueres_central'};
@@ -36,7 +37,7 @@ test('assignment requires correct lot/zone and warehouse, B1103 can start',()=>{
 });
 test('unit and auditors share every provisional point; incomplete cannot be sent',()=>{
  const catalog=auditItems('TSNU','B1103');
- assert.deepEqual(catalog.map(i=>i.label),items);
+ assert.deepEqual(catalog.map(i=>i.label),tsnuChecklistItems('B1103',B1103_CURRENT_VERSION));
  const draft={unit:'B1103',service:'TSNU',answers:{},date:'2026-12-03',completed:false};
  assert.throws(()=>completeDemo(draft),/Revisa todos/);
  assert.notEqual(checklistStatus(draft,new Date('2026-12-03T12:00:00')),'Correcto');

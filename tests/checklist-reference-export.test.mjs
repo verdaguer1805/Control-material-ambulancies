@@ -6,7 +6,7 @@ import {checklistReferenceWorkbook} from '../src/checklist-reference-export.mjs'
 import {checklistReferenceSections} from '../src/checklist-reference.mjs';
 
 test('each selected checklist exports all reference items without answers or omitted quantities',()=>{
- for(const type of ['SVB','T','K','KE','BP']){
+ for(const type of ['SVB','T','K','KE','BP','Logística']){
   const book=checklistReferenceWorkbook(XLSX,type);
   assert.equal(book.SheetNames.length,1);
   const sheet=book.Sheets[book.SheetNames[0]];
@@ -18,7 +18,7 @@ test('each selected checklist exports all reference items without answers or omi
   assert.ok(sheet['!autofilter']);
   assert.equal(sheet.A1.s.font.color.rgb,'FFFFFF');
  }
- for(const type of ['','Polivalente','Logística'])assert.throws(()=>checklistReferenceWorkbook(XLSX,type));
+ for(const type of ['','Polivalente'])assert.throws(()=>checklistReferenceWorkbook(XLSX,type));
 });
 test('reference opens with no default checklist and download is restricted to defined content',()=>{
  const source=fs.readFileSync(new URL('../src/ChecklistReference.jsx',import.meta.url),'utf8');

@@ -7,7 +7,7 @@ export const TSNU_CHECKLIST_GROUPS = tsnuChecklistGroups('T');
 export const TSNU_CHECKLIST_ITEMS = TSNU_CHECKLIST_GROUPS.flatMap(([, items]) => items);
 export const canDemoChecklist = (auth, unit) => Boolean(auth?.checked && auth?.enforcement && !auth?.authorized && unit && !/^Material supervisor/i.test(unit));
 export const demoKey = (r) => JSON.stringify([r.lot, r.zone, r.unit, r.date, r.vehicleType || "TSU", r.sessionId || "legacy"]);
-export const checklistItems = (record) => isDailyChecklist(record) ? tsnuChecklistItems(record.unit) : DEMO_ITEMS;
+export const checklistItems = (record) => isDailyChecklist(record) ? tsnuChecklistItems(record.unit,record.checklistVersion) : DEMO_ITEMS;
 export function validDemoDate(date) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
 }

@@ -1,3 +1,4 @@
+import {svbIncidentNote} from '../public/checklists/svb-incident-notes.js';
 // Use the actual worksheet range so new report columns also receive the status color.
 export function colorChecklistReportRows(XLSX, sheet, rows) {
   if (!sheet['!ref']) return;
@@ -89,6 +90,7 @@ export const checklistReportZoneNames = {left:'Zona izquierda',front:'Zona front
 const zoneNames = checklistReportZoneNames;
 
 export function checklistReportZoneState(checklist,zone,bp){
+  if(checklist.checklist_type==='SL · Logística'||/^SL\d+$/i.test(checklist.unit||''))return '—';
   // Share the displayed door column without changing stored answer keys.
   if(zone==='door'&&bp)zone='sliding-left';
   if((bp&&zone==='right')||(!bp&&['rear-left','rear-right','sliding-left','under-vacuum'].includes(zone)))return '—';
@@ -98,10 +100,11 @@ export function checklistReportZoneState(checklist,zone,bp){
 
 export function checklistIncidentDetails(records, label = value => value) {
   return records.flatMap((record, recordIndex) =>
-    Object.entries(record.answers || {}).flatMap(([zone, sections]) =>
+    Object.entries(record.answers || {}).filter(([zone])=>!zone.startsWith('_')).flatMap(([zone, sections]) =>
       Object.entries(sections || {}).flatMap(([section, items]) =>
         Object.entries(items || {}).filter(([,value]) => value === 'issue').map(([item]) => ({
-          recordIndex, zone:zoneNames[zone] || zone, section, material:label(item)
+          recordIndex, zone:zoneNames[zone] || zone, section, material:label(item),
+          ...(svbIncidentNote(record.answers,zone,section,item)?{note:svbIncidentNote(record.answers,zone,section,item)}:{})
         }))
       )
     ).sort((a,b) => a.zone.localeCompare(b.zone,'es') || String(a.section).localeCompare(String(b.section),'es',{numeric:true}) || a.material.localeCompare(b.material,'es',{numeric:true}))
@@ -128,7 +131,7 @@ export function addChecklistIncidentDetails(XLSX, summarySheet, summaryRows, rec
     rows.push(values);options.push({hpt:36});
     items.forEach(item=>{
       const detailRow=rows.length,values=Array(headers.length).fill('');
-      values[0]='Incidencia';values[1]=`${item.zone} · Compartimento ${item.section}`;values[materialColumn]=item.material;
+      values[0]='Incidencia';values[1]=`${item.zone} · Compartimento ${item.section}`;values[materialColumn]=item.material+(item.note?` — ${item.note}`:'');
       rows.push(values);options.push({hpt:48,hidden:true,level:1});
       merges.push({s:{r:detailRow,c:1},e:{r:detailRow,c:materialColumn-1}},{s:{r:detailRow,c:materialColumn},e:{r:detailRow,c:headers.length-1}});
     });

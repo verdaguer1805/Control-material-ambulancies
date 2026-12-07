@@ -31,7 +31,9 @@ export function saveTsnuShift(storage, shift) {
 export const newOperationId = () => globalThis.crypto?.randomUUID?.() || `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}-4000-8000-${Math.random().toString(16).slice(2)}`;
 export function rpcForTsnuOperation(operation) {
   if(operation.type==='start') return ['start_tsnu_shift',{p_shift_id:operation.shiftId,p_started_at:operation.at}];
-  if(operation.type==='checklist') return ['submit_tsnu_checklist',{p_shift_id:operation.shiftId,p_answers:operation.answers}];
+  if(operation.type==='checklist') return operation.notes&&Object.keys(operation.notes).length
+    ? ['submit_tsnu_checklist_with_notes',{p_shift_id:operation.shiftId,p_answers:operation.answers,p_notes:operation.notes}]
+    : ['submit_tsnu_checklist',{p_shift_id:operation.shiftId,p_answers:operation.answers}];
   if(operation.type==='withdrawal') return ['append_tsnu_withdrawal',{p_operation_id:operation.operationId,p_shift_id:operation.shiftId,p_materials:operation.materials}];
   if(operation.type==='finish') return ['finish_tsnu_shift_v2',{p_shift_id:operation.shiftId,p_ended_at:operation.at,p_close_source:operation.closeSource==='automatic'?'automatic':'manual'}];
   throw new Error('Operación TSNU desconocida');

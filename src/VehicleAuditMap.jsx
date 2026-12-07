@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import ChecklistObservation from './ChecklistObservation.jsx';
 import {isSvbKitSeal} from '../public/checklists/svb-kit-seals.js';
 import {SVB_PHOTO_LAYOUT,svbPhotoLayout} from './svb-photo-layout.mjs';
 import {auditSvbTemplate} from '../public/checklists/svb-template.js';
@@ -25,7 +26,7 @@ export default function VehicleAuditMap({draft,update,busy,offlineReview=false})
       <button type="button" disabled={locked} className={draft.answers[item.id]==='ok'?'yes active':'yes'} aria-label={`${isSvbKitSeal(item.label)?'Sí':'Correcto'}: ${item.label}`} onClick={()=>mark(item,'ok')}>{isSvbKitSeal(item.label)?'Sí':'✓'}</button>
       <button type="button" disabled={locked} className={draft.answers[item.id]==='issue'?'no active':'no'} aria-label={`${isSvbKitSeal(item.label)?'No':'Incidencia'}: ${item.label}`} onClick={()=>mark(item,'issue')}>{isSvbKitSeal(item.label)?'No':'✕'}</button>
     </div>
-    {draft.answers[item.id]==='issue'&&<input className="audit-note" aria-label={`Observaciones: ${item.label}`} placeholder="Observaciones de la incidencia" maxLength={1000} disabled={locked} value={draft.notes[item.id]||''} onChange={e=>update({...draft,notes:{...draft.notes,[item.id]:e.target.value},confirmedAt:null})}/>}
+    {draft.answers[item.id]==='issue'&&<ChecklistObservation label={item.label} disabled={locked} value={draft.notes?.[item.id]||''} onChange={value=>update({...draft,notes:{...draft.notes,[item.id]:value},confirmedAt:null})}/>}
   </div>;
   return <div className="audit-view">
     {!zone?<><h3>Selecciona una zona</h3>{[...Object.entries(SVB_PHOTO_LAYOUT),['cabin',{title:'Cabina de conducción'}]].map(([key,value])=>{

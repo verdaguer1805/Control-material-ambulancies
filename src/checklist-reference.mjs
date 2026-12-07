@@ -6,6 +6,8 @@ import { SVB_CABIN_ITEMS } from './svb-cabin-data.mjs';
 import { TSNU_CHECKLIST_CATALOGS, tsnuChecklistItemLabel } from './tsnu-checklist-catalog.mjs';
 import { bpItemLabel } from './bp-quantity.mjs';
 import {BP_ZONES} from './bp-operational.mjs';
+import {SL_DRAFT_SECTIONS,slDraftItemLabel} from './sl-checklist-draft.mjs';
+import {b1103RevisedGroups} from './b1103-revised.mjs';
 import {isSvbChecklist,svbRightSections} from '../public/checklists/svb-template.js';
 
 export const canReadChecklistReference = access => ['owner', 'supervisor', 'logistics'].includes(access?.role);
@@ -21,6 +23,7 @@ const svbAreas = [
   ['Cabina de conducción', [{ id: 'cabina', title: 'Cabina de conducción', items: SVB_CABIN_ITEMS }]],
 ];
 export function checklistReferenceSections(type) {
+  if(type==='Logística')return SL_DRAFT_SECTIONS.map(s=>({key:s.id,area:s.area,title:s.title,groups:[{title:'',items:s.items.map(slDraftItemLabel)}]}));
   if(type==='BP')return BP_ZONES.flatMap(zone=>zone.groups.map(section=>({
     key:section.id,area:zone.title,title:section.title,
     groups:[{title:'',items:section.items.map(bpItemLabel)}],
@@ -36,7 +39,7 @@ export function checklistReferenceSections(type) {
       ] : [{ title: '', items: section.items }]),
     })));
   if (!Object.hasOwn(TSNU_CHECKLIST_CATALOGS, type)) return [];
-  return TSNU_CHECKLIST_CATALOGS[type].map(([title, items], index) => ({
+  return (type==='B1103'?b1103RevisedGroups():TSNU_CHECKLIST_CATALOGS[type]).map(([title, items], index) => ({
     key: `${type}:${index}`, area: '', title, groups: [{ title: '', items: items.map(tsnuChecklistItemLabel) }],
   }));
 }

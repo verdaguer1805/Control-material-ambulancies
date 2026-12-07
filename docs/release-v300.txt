@@ -1,0 +1,20 @@
+v300 - Checklist SL i observacions opcionals (2026-12-07)
+
+Una sola versió per unitats, auditors i administració.
+SL: catàleg compartit de 92 comprovacions, esborrany local per àmbit,
+confirmació del servidor i reintent amb la mateixa identitat sense duplicar.
+Observacions opcionals de fins a 50 caràcters en incidències de tots els
+checklists. Les notes antigues més llargues es conserven, no es trunquen.
+Informes Excel: SL al conjunt TSU i observacions en els detalls d'incidències.
+No canvia inventaris, assignacions, permisos ni les respostes ja començades.
+B1103: ajustos de fotos/numeració i materials confirmats en plantilla v2;
+els esborranys començats sense versió explícita continuen amb la v1 de 31 punts.
+
+SQL executats pel propietari:
+- checklist-observations-v1.sql: dues comprovacions true.
+- sl-checklist-v1.sql: quatre comprovacions true.
+- b1103-photo-v2.sql: dues comprovacions true.
+
+Validació local: suite de regressió, PostgreSQL aïllat, recuperació després
+de resposta perduda/tancar/reobrir, àmbits Lot 5/7/10, auditoria SVB anterior
+preservada. Sense enviaments de prova ni càrrega artificial a producció.

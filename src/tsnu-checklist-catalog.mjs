@@ -1,5 +1,6 @@
 // Vehicle family depends only on the unit prefix, never on its lot or zone.
 import {isB1103Checklist,B1103_PROVISIONAL_GROUPS} from './b1103-provisional.mjs';
+import {B1103_CURRENT_VERSION,b1103RevisedGroups} from './b1103-revised.mjs';
 export function tsnuChecklistType(unit) {
   const value=String(unit || '').trim().toUpperCase();
   if (isB1103Checklist(value)) return 'B1103';
@@ -51,12 +52,13 @@ const cloneGroups=(withoutTools=false)=>BASE_GROUPS.map(([title,items])=>[title,
 // Independent catalogs: future changes to K must not silently change KE or T.
 export const TSNU_CHECKLIST_CATALOGS={T:cloneGroups(),K:cloneGroups(true),KE:cloneGroups(true),KB:cloneGroups(true),VL:cloneGroups(),B1103:B1103_PROVISIONAL_GROUPS};
 TSNU_CHECKLIST_CATALOGS.T.find(([title])=>title==='Parte delantera del vehículo')[1].push('Martillo rompecristales');
-export function tsnuChecklistGroups(unit) {
+export function tsnuChecklistGroups(unit,version) {
+  if(isB1103Checklist(unit)&&version===B1103_CURRENT_VERSION)return b1103RevisedGroups();
   const groups=TSNU_CHECKLIST_CATALOGS[tsnuChecklistType(unit) || 'T'];
   return groups.map(([title,items])=>[title,[...items]]);
 }
-export const tsnuChecklistItems=unit=>tsnuChecklistGroups(unit).flatMap(([,items])=>items);
+export const tsnuChecklistItems=(unit,version)=>tsnuChecklistGroups(unit,version).flatMap(([,items])=>items);
 export function currentTsnuAnswers(record) {
-  const allowed=new Set(tsnuChecklistItems(record.unit));
+  const allowed=new Set(tsnuChecklistItems(record.unit,record.checklistVersion));
   return Object.fromEntries(Object.entries(record.answers || {}).filter(([item])=>allowed.has(item)));
 }

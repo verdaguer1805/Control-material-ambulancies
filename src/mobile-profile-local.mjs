@@ -1,4 +1,5 @@
 import {checklistFingerprint} from '../public/checklists/checklist-send-reminder.js';
+import {svbNotesForAnswers} from '../public/checklists/svb-incident-notes.js';
 
 const unreadable='No se han podido comprobar los trabajos guardados. No se ha cambiado el perfil ni borrado datos.';
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -30,9 +31,14 @@ export function unitProfileTransitionIssue(storage,{selected=false}={}){
   const shift=read(storage,'cma_tsnu_active_shift_v1');
   if(shift!==null&&!object(shift))return unreadable;
   if(shift&&!shift.endedAt)return 'Finaliza y confirma primero la guardia TSNU. No se cerrará automáticamente por cambiar de perfil.';
-  const svb=new Map();
+  const svb=new Map(),svbNoteScopes=[];
   for(let i=0;i<storage.length;i++){
    const key=storage.key(i);if(!key)continue;
+   if(key.startsWith('cma_svb_incident_notes_v1:')){
+    const parts=JSON.parse(key.slice('cma_svb_incident_notes_v1:'.length));
+    if(!Array.isArray(parts)||parts.length!==5)return unreadable;
+    svbNoteScopes.push(parts);
+   }
    if(key.startsWith('cma_checklist_pending_v1:'))return 'Hay un envío de checklist sin confirmar. Resuélvelo antes de cambiar de perfil; las respuestas siguen guardadas.';
    if(key.startsWith('cma_supervisor_unsent_v1:')){
     const value=read(storage,key);if(!object(value))return unreadable;
@@ -42,6 +48,11 @@ export function unitProfileTransitionIssue(storage,{selected=false}={}){
     const value=read(storage,key);if(!object(value)||!Array.isArray(value.pending))return unreadable;
     if(value.pending.length)return 'Confirma primero las comunicaciones de inoperatividad pendientes.';
     if(value.confirmed?.active)return 'Esta unidad tiene una inoperatividad abierta. Mantén su perfil hasta resolverla.';
+   }
+   if(key.startsWith('cma_sl_review_v1:')){
+    const value=read(storage,key);if(!object(value)||!object(value.answers))return unreadable;
+    if((nonempty(value.answers)||nonempty(value.notes)||value.lockedRequest)&&!value.confirmedAt)
+     return 'Hay un checklist SL comenzado sin confirmar. Finalízalo antes de cambiar de perfil.';
    }
    if(key.startsWith('cma_bp_review_v1:')){
     const value=read(storage,key);if(!object(value)||!object(value.answers))return unreadable;
@@ -69,6 +80,13 @@ export function unitProfileTransitionIssue(storage,{selected=false}={}){
     if(['left','front','right','cabin','door'].some(zone=>checklistFingerprint(zones[zone]||{})!==checklistFingerprint(snapshot[zone]||{})))
      return 'Hay cambios de un checklist SVB pendientes de enviar.';
    }
+  }
+  for(const [lot,zone,unit,guardCode,vehicle] of svbNoteScopes){
+   const scope=`${unit}:${guardCode}:${vehicle}`,zones=svb.get(scope)||{};
+   const notes=svbNotesForAnswers(storage,{lot,zone,unit,guardCode},vehicle,zones);
+   const snapshot=read(storage,'cma_svb_sent_snapshot_v1:'+scope,{});
+   if(checklistFingerprint(notes)!==checklistFingerprint(snapshot?._notes||{}))
+    return 'Hay observaciones de un checklist SVB pendientes de enviar.';
   }
   return '';
  }catch{return unreadable;}

@@ -41,12 +41,15 @@ import { materialDisplayName } from "./material-display.mjs";
 import { tsnuChecklistLabel } from './tsnu-checklist-catalog.mjs';
 import { madridDateTime, mapReportRecords, supervisorReportEvents } from "./report-datetime.mjs";
 import { colorChecklistReportRows, checklistReportWidths, addChecklistIncidentDetails, withMissingChecklists, vehicleAuditReport, checklistReportZoneNames, checklistReportZoneState } from "./checklist-report-format.mjs";
+import {svbIncidentNote} from '../public/checklists/svb-incident-notes.js';
+import {withChecklistNote} from './checklist-observation.mjs';
 import { svbAssignedGuard } from "./svb-guard-window.mjs";
 import {isBpUnit} from './bp-operational.mjs';
 import {combinedTsuChecklists} from './tsu-checklist-report.mjs';
 const ChecklistDemo = React.lazy(() => import("./ChecklistDemo.jsx"));
 const ChecklistReference = React.lazy(() => import("./ChecklistReference.jsx"));
 const BpUnitChecklist = React.lazy(() => import('./BpUnitChecklist.jsx'));
+const SlUnitChecklist = React.lazy(() => import('./SlUnitChecklist.jsx'));
 import { tsnuReportedItemLabel } from './tsnu-checklist-catalog.mjs';
 const VehicleAudit = React.lazy(() => import("./VehicleAudit.jsx"));
 import { createRoot } from "react-dom/client";
@@ -1368,7 +1371,7 @@ function App() {
     const selected = svbAssignedGuard(localStorage.getItem(KEY.shift));
     if (!selected) return flash("No hay una guardia disponible para realizar el checklist");
     localStorage.setItem("cma_svb_checklist_context_v1", JSON.stringify({unit: displayUnit(assignedUnit), guardCode: selected.code, guardStartedAt: selected.start, guardEndsAt: selected.end, lot: assignedLot, zone: config.zone || unitZone(assignedUnit), checklist: "SVB", svbVariant: config.checklist}));
-    window.location.assign(new URL("./svb-zones.html?from=pwa-v299", window.location.href).href);
+    window.location.assign(new URL("./svb-zones.html?from=pwa-v300", window.location.href).href);
   }
   async function loadSystemStatus() {
     if(!canReadSystemStatus(adminAccess))return;
@@ -1431,7 +1434,7 @@ function App() {
   }
   const mapAdminRecords = mapReportRecords;
   async function loadSelectedAdminRecords() {
-    const [reportResult, tsnuResult, auditResult, auditorConsumption, bpResult] = await Promise.all([
+    const [reportResult, tsnuResult, auditResult, auditorConsumption, bpResult,slResult] = await Promise.all([
         supabase.rpc("get_admin_report_data", {
           p_lot: exportLot,
           p_zone: exportZone,
@@ -1451,11 +1454,13 @@ function App() {
           p_lot:exportLot,p_zone:exportZone,p_from:exportFrom,p_to:exportTo,
         }),
         supabase.rpc('get_bp_checklists_report',{p_lot:exportLot,p_zone:exportZone,p_from:exportFrom,p_to:exportTo}),
+        supabase.rpc('get_sl_checklists_report',{p_lot:exportLot,p_zone:exportZone,p_from:exportFrom,p_to:exportTo}),
       ]);
     if (reportResult.error) throw reportResult.error;
     if (tsnuResult.error) throw tsnuResult.error;
     if (auditResult.error) throw auditResult.error;
     if (bpResult.error) throw bpResult.error;
+    if (slResult.error) throw slResult.error;
     if(auditorConsumption.error && !['PGRST202','42883'].includes(auditorConsumption.error.code))throw auditorConsumption.error;
     const reportData = reportResult.data || {},
       incidents = Array.isArray(reportData.incidents) ? reportData.incidents : [],
@@ -1466,6 +1471,7 @@ function App() {
       svbChecklists: Array.isArray(reportData.svb_checklists) ? reportData.svb_checklists : [],
       svbRoster: Array.isArray(reportData.svb_roster) ? reportData.svb_roster : null,
       bpChecklists: Array.isArray(bpResult.data) ? bpResult.data : [],
+      slChecklists: Array.isArray(slResult.data) ? slResult.data : [],
       vehicleAudits: Array.isArray(auditResult.data) ? auditResult.data : [],
       tsnu: {...(tsnuResult.data || { shifts: [], withdrawals: [] }),roster:reportData.tsnu_roster || []},
     },exportLot,exportZone);
@@ -1567,7 +1573,7 @@ function App() {
       const selected = await loadSelectedAdminRecords();
       setAdminRecords([]);
       setAdminLoaded(false);
-      if (type === "excel") await exportExcel(selected.records, selected.submissions, selected.tsnu, selected.svbChecklists, selected.vehicleAudits, selected.svbRoster, selected.bpChecklists);
+      if (type === "excel") await exportExcel(selected.records, selected.submissions, selected.tsnu, selected.svbChecklists, selected.vehicleAudits, selected.svbRoster, selected.bpChecklists,selected.slChecklists);
       else exportPdf(selected.records, selected.submissions, selected.tsnu);
     } catch (error) {
       flash("No se pueden cargar los datos seleccionados");
@@ -2553,7 +2559,7 @@ function App() {
     doc.save(`lista_reposicion_${new Date().toISOString().slice(0, 10)}.pdf`);
     flash("Lista de reposición exportada en PDF");
   }
-  async function exportExcel(source = adminRecords, submissions = [], tsnuData = {}, svbChecklists = [], vehicleAudits = [], svbRoster = null, bpChecklists = []) {
+  async function exportExcel(source = adminRecords, submissions = [], tsnuData = {}, svbChecklists = [], vehicleAudits = [], svbRoster = null, bpChecklists = [],slChecklists=[]) {
     if (!exportZone) return flash("Selecciona una supervisión");
     if (!exportFrom || !exportTo)
       return flash("Selecciona la fecha inicial y final");
@@ -2729,7 +2735,7 @@ function App() {
       ),
       checklistTsnuRows = withMissingChecklists(tsnuShifts.map(shift=>({...shift,guard_started_at:shift.started_at,submitted_at:shift.checklist_submitted_at})),tsnuData.roster || [],exportFrom,exportTo).map((shift) => {
         const answers = shift.checklist_answers || {},
-          issues = Object.entries(answers).filter(([, value]) => value === "issue").map(([item]) => tsnuReportedItemLabel(item,answers));
+          issues = Object.entries(answers).filter(([, value]) => value === "issue").map(([item]) => withChecklistNote(tsnuReportedItemLabel(item,answers),shift.checklist_notes,item));
         return {
           Fecha: shift.report_date ? shift.report_date.split('-').reverse().join('/') : new Date(shift.started_at).toLocaleDateString("es-ES", {timeZone:'Europe/Madrid',day:"2-digit",month:"2-digit",year:"numeric"}),
           "Inicio de guardia": shift.started_at ? new Date(shift.started_at).toLocaleTimeString("es-ES", {timeZone:'Europe/Madrid',hour:"2-digit",minute:"2-digit"}) : '',
@@ -2742,15 +2748,15 @@ function App() {
           "Guardia finalizada": shift.ended_at ? shift.close_source === "automatic" ? "Sí · Automática" : "Sí · Manual" : "No",
         };
       }),
-      checklistTsuRecords = combinedTsuChecklists(svbChecklists,bpChecklists,svbRoster,exportFrom,exportTo),
+      checklistTsuRecords = combinedTsuChecklists(svbChecklists,bpChecklists,svbRoster,exportFrom,exportTo,slChecklists),
       checklistTsuRows = checklistTsuRecords.map((checklist) => {
         const answers = checklist.answers || {},
           zoneNames = checklistReportZoneNames,
           issues = [];
-        Object.entries(answers).forEach(([zone, sections]) =>
+        Object.entries(answers).filter(([zone])=>!zone.startsWith('_')).forEach(([zone, sections]) =>
           Object.entries(sections || {}).forEach(([section, items]) =>
             Object.entries(items || {}).forEach(([item, value]) => {
-              if (value === "issue") issues.push(`${zoneNames[zone] || zone} · ${section} · ${materialLabel(item)}`);
+              if (value === "issue") {const note=svbIncidentNote(answers,zone,section,item);issues.push(`${zoneNames[zone] || zone} · ${section} · ${materialLabel(item)}${note?` — ${note}`:''}`);}
             }),
           ),
         );
@@ -2760,7 +2766,7 @@ function App() {
           "Inicio de guardia": checklist.guard_started_at ? new Date(checklist.guard_started_at).toLocaleTimeString("es-ES", {timeZone:'Europe/Madrid',hour:"2-digit",minute:"2-digit"}) : '',
           Unidad: checklist.unit,
           Población: reportUnitPopulation(LOTS, checklist.lot || exportLot, checklist.zone || exportZone, checklist.unit),
-          Checklist: checklist.checklist_type || (isBpUnit(checklist.unit) ? 'BP · Polivalente' : 'SVB'),
+          Checklist: checklist.checklist_type || (/^SL\d+$/i.test(checklist.unit)?'SL · Logística':isBpUnit(checklist.unit) ? 'BP · Polivalente' : 'SVB'),
           Refuerzo: reportUnitReinforcement(checklist.lot || exportLot, checklist.zone || exportZone, checklist.unit),
           Vehículo: checklist.vehicle_label || '',
           "Fecha de envío": checklist.submitted_at ? madridDateTime(checklist.submitted_at).date : '',
@@ -3412,7 +3418,7 @@ function App() {
     const tsnuChecklistPages = (shifts) => {
       const rows = shifts.map((shift) => {
           const answers = shift.checklist_answers || {},
-            issues = Object.entries(answers).filter(([, value]) => value === "issue").map(([item]) => tsnuReportedItemLabel(item,answers)),
+            issues = Object.entries(answers).filter(([, value]) => value === "issue").map(([item]) => withChecklistNote(tsnuReportedItemLabel(item,answers),shift.checklist_notes,item)),
             started = new Date(shift.started_at),
             submitted = shift.checklist_submitted_at ? new Date(shift.checklist_submitted_at) : null;
           return {
@@ -3587,7 +3593,7 @@ function App() {
     <div className="app">
       <header className="header">
         <div className="header-copy">
-          <h1>Control de material <span className="app-version">v299</span></h1>
+          <h1>Control de material <span className="app-version">v300</span></h1>
           <small>
             {mode === "admin" ? "Administración" : currentChecklistConfig.service === 'TSNU' ? "Checklist TSNU" : "Registro de consumo"}
           </small>
@@ -4664,7 +4670,10 @@ function App() {
             {!isSupervisorMaterial(currentUnit) && currentChecklistConfig.service !== 'TSNU' && currentChecklistConfig.checklist === 'Polivalente' && (
               <React.Suspense fallback={<div className="card">Cargando checklist BP…</div>}><BpUnitChecklist key={`${lot}:${currentUnit}`} unit={displayUnit(currentUnit)} lot={localStorage.getItem(KEY.lot)||lot} zone={currentChecklistConfig.zone||unitZone(currentUnit)} shift={localStorage.getItem(KEY.shift)} authorized={deviceAuth.checked&&deviceAuth.authorized}/></React.Suspense>
             )}
-            {!isSupervisorMaterial(currentUnit) && currentChecklistConfig.service !== 'TSNU' && currentChecklistConfig.checklist !== 'Polivalente' && (
+            {!isSupervisorMaterial(currentUnit) && currentChecklistConfig.service !== 'TSNU' && currentChecklistConfig.checklist === 'Logística' && (
+              <React.Suspense fallback={<div className="card">Cargando checklist SL…</div>}><SlUnitChecklist key={`${lot}:${currentUnit}`} unit={displayUnit(currentUnit)} lot={localStorage.getItem(KEY.lot)||lot} zone={currentChecklistConfig.zone||unitZone(currentUnit)} shift={localStorage.getItem(KEY.shift)} authorized={deviceAuth.checked&&deviceAuth.authorized}/></React.Suspense>
+            )}
+            {!isSupervisorMaterial(currentUnit) && currentChecklistConfig.service !== 'TSNU' && !['Polivalente','Logística'].includes(currentChecklistConfig.checklist) && (
               <div className="card">
                 <button type="button" disabled={["SVB","SVB 4x4"].includes(currentChecklistConfig.checklist) ? !svbAssignedGuard(localStorage.getItem(KEY.shift), new Date(guardTick)) : !currentGuard.active} className="full" style={{ background: "#ffdc45", color: "#222", border: "2px solid #bc9500", fontWeight: 800, padding: 16, borderRadius: 12 }} onClick={() => openSvbChecklist()}>
                   Checklist
@@ -5436,17 +5445,17 @@ function MobileAppRouter(){
   window.addEventListener('cma-mobile-role-changed',refresh);window.addEventListener('storage',storageChanged);window.addEventListener('hashchange',refresh);
   return()=>{window.removeEventListener('cma-mobile-role-changed',refresh);window.removeEventListener('storage',storageChanged);window.removeEventListener('hashchange',refresh);};
  },[]);
- if(routeMode==='worker'&&(role==='auditor'||setupIntent||unresolved))return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v299" provisional={setupIntent||unresolved}
+ if(routeMode==='worker'&&(role==='auditor'||setupIntent||unresolved))return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v300" provisional={setupIntent||unresolved}
   beforeAuthorize={()=>{const issue=unitProfileTransitionIssue(localStorage);if(issue)throw new Error(issue);}}
   onCancelSetup={state=>{returnFromAuditorSetup(localStorage,state,{provisional:setupIntent,unresolved:!!readMobileProfileTransition(localStorage)});setSetupIntent(false);setUnresolved(false);setRole(localStorage.getItem(AUDITOR_MODE_KEY));}}
   onAuthorized={profile=>{commitVerifiedAuditorRoute(localStorage,profile);setRole('auditor');setSetupIntent(false);setUnresolved(false);}}
   onLeave={()=>{localStorage.removeItem(AUDITOR_MODE_KEY);setSetupIntent(false);setUnresolved(false);setRole(null);}}/></React.Suspense>;
  return <App/>;
 }
-createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v299"/><MobileAppRouter /></>);
+createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v300"/><MobileAppRouter /></>);
 if ("serviceWorker" in navigator)
   addEventListener("load", () =>
-    navigator.serviceWorker.register("./sw.js?v=299", {
+    navigator.serviceWorker.register("./sw.js?v=300", {
       updateViaCache: "none",
     }),
   );
