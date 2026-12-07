@@ -1,11 +1,14 @@
 import {madridDateTime} from './report-datetime.mjs';
 import {INOPERABILITY_REASONS} from './unit-operability.mjs';
-export function inoperabilityReportRows(records) {
+import {LOTS} from './data.js';
+import {reportUnitPopulation} from './report-unit-population.mjs';
+export function inoperabilityReportRows(records,lots=LOTS) {
   const timestamp=value=>{if(!value)return '';const {date,time}=madridDateTime(value);return `${date} ${time}`;};
   const names=Object.fromEntries(INOPERABILITY_REASONS);
   return records.map(row=>({
     'Lote':row.lot,'Zona':row.zone,'Inicio':timestamp(row.started_at),'Fin':timestamp(row.ended_at),
     'Tipo de inoperatividad':names[row.reason]||row.reason,'Indicativo CECOS / unidad':row.unit,
+    'Población':reportUnitPopulation(lots,row.lot,row.zone,row.unit),
     'Indicativo vehículo':row.vehicle,'Matrícula vehículo':row.plate,
     'Descripción de la inoperatividad':row.description||'','Resolución':row.resolution||'',
     'Contexto de la pregunta':row.question_version>=2?'Activados, asistiendo o trasladando':'Asistiendo o trasladando',

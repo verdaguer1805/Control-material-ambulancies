@@ -1,0 +1,15 @@
+v305 - Población en el informe de inoperatividades
+
+Añade Población inmediatamente después de Indicativo CECOS / unidad.
+Origen: catálogo actual de unidades, con coincidencia exacta de lote, zona e indicativo.
+No usa la base del vehículo de sustitución ni el almacén para inferir la población.
+Si no existe una población configurada, la celda permanece vacía.
+Mantiene la hoja única, el alcance por lote/zona y las fechas y vehículos históricos.
+G450: Olot. G452: Campdevànol. G415: Girona.
+
+El propietario ejecutó por separado operability-remove-five-tests-20261207.sql y confirmó
+que quedan los tres registros reales. Las cinco pruebas tienen copia privada recuperable.
+La publicación v305 no ejecuta SQL ni modifica datos, permisos, asignaciones o checklists.
+
+Validación: exportación y lectura XLSX de 17 columnas en una hoja; población por unidad,
+aislamiento entre lotes y zonas y preservación de registros y horas originales.

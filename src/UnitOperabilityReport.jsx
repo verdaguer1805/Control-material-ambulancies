@@ -62,7 +62,7 @@ export default function UnitOperabilityReport({access,lots,transport,open:contro
   }
   if(controlled&&!open)return null;
   const content=<>
-    <h2>Informe de inoperatividades</h2><p>Unidad, vehículo y matrícula conservados tal como eran en cada comunicación.</p>
+    <h2>Informe de inoperatividades</h2><p>Unidad, vehículo y matrícula conservados tal como eran en cada comunicación. Población según el catálogo actual de unidades.</p>
     <p>{scopeLoading?'Comprobando permisos…':scope?.role==='supervisor'?`Solo tu zona: ${scope.zone}.`:scope?'Todas las zonas del lote seleccionado, juntas en una sola hoja.':''}</p>
     <label>Lote<select value={lot} disabled={busy||!scope||!!scope.lot} onChange={e=>{setLot(e.target.value);setZone('');}}><option value="">Selecciona...</option>{allowedLots.map(value=><option key={value}>{value}</option>)}</select></label>
     <label>Zona<select value={zone} disabled={busy||!scope||scope.role==='supervisor'} onChange={e=>setZone(e.target.value)}>{scope?.role!=='supervisor'&&<option value="">Todas las zonas</option>}{zones.map(value=><option key={value}>{value}</option>)}</select></label>
