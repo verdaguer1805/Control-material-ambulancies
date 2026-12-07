@@ -1,0 +1,17 @@
+v302 — Vint-i-dues unitats TSNU de Blanes a Girona (2026-12-07)
+
+K1360, K1361, K1362, K1363, K1364, K1365, K1366, KE1395, KE1397,
+KE1398, T1701, T1702, T1703, T1704, T1705, T1706, T1707, T1708,
+T1710, T1713, T1714 i T1715 passen a Girona, dins del Lot 5.
+
+SQL executat per l'usuari: 22 files Girona actives i 22 Blanes inactives.
+Sense esborrar històrics ni modificar guàrdies, checklists, consums,
+incidències, estocs, permisos o assignacions de magatzem.
+Comprovació prèvia: cap mòbil actiu, guàrdia oberta o magatzem assignat.
+
+Selectors i catàleg local sincronitzats. Les 9 unitats de la v301
+continuen a Girona. No es canvien plantilles ni dades locals guardades.
+Versions de la PWA, auditors i pàgines SVB sincronitzades a v302.
+
+Proves locals de PostgreSQL: repetició segura, històrics intactes,
+conflictes amb reversió completa i altres lots sense canvis.

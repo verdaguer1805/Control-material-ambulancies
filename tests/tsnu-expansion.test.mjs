@@ -9,7 +9,7 @@ test('confirmed roster counts and KE exceptions are exact, with unique plates an
  assert.equal(TSNU_FLEET_ADDITIONS.length,139);
  assert.equal(new Set(TSNU_FLEET_ADDITIONS.map(r=>r.unit)).size,139);
  assert.equal(new Set(TSNU_FLEET_ADDITIONS.map(r=>r.plate)).size,139);
- for(const [zone,count] of Object.entries({Olot:18,Figueres:24,Girona:59,Blanes:57}))assert.equal(Object.keys(TSNU_UNITS[lot][zone]).length,count);
+ for(const [zone,count] of Object.entries({Olot:18,Figueres:24,Girona:81,Blanes:35}))assert.equal(Object.keys(TSNU_UNITS[lot][zone]).length,count);
  assert.equal(TSNU_UNITS[lot].Olot.KE1384,undefined);
  assert.equal(TSNU_UNITS[lot].Girona.KE1384,'TSNU');
  assert.equal(TSNU_UNITS[lot].Olot.KE1388,'TSNU');

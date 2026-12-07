@@ -1,12 +1,12 @@
-import { SVB_CABIN_ITEMS, cabinStatus } from "./svb-cabin-data.js?v=301";
-import { installSvbSendReminder } from './svb-send-reminder.js?v=301';
-import { readSvbVehicleAssignment } from "./svb-vehicle-assignment.js?v=301";
-import {appendSvbIncidentNote} from './svb-incident-notes-ui.js?v=301';
+import { SVB_CABIN_ITEMS, cabinStatus } from "./svb-cabin-data.js?v=302";
+import { installSvbSendReminder } from './svb-send-reminder.js?v=302';
+import { readSvbVehicleAssignment } from "./svb-vehicle-assignment.js?v=302";
+import {appendSvbIncidentNote} from './svb-incident-notes-ui.js?v=302';
 const read = key => { try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch { return {}; } };
 const context = read("cma_svb_checklist_context_v1");
 const scope = `${context.unit || "TSU"}:${context.guardCode || "guardia"}`;
 const vehicle = readSvbVehicleAssignment(localStorage, context.unit, context.guardCode);
-if (!context.unit || !context.guardCode || !vehicle) location.replace("./svb-zones.html?v=301");
+if (!context.unit || !context.guardCode || !vehicle) location.replace("./svb-zones.html?v=302");
 const key = `cma_svb_cabin_wall_mobile_test_v1:${scope}:${vehicle}`;
 let answers = read(key);
 const byId = id => document.getElementById(id);
