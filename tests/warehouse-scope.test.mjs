@@ -257,5 +257,5 @@ test('minimum open/save paths reject unauthorized use even outside button visibi
  assert.match(source,/adminCanManageMinimums = canManageWarehouseMinimums\(adminAccess, stockScope\)/);
  assert.match(source,/adminCanManageMinimums && stockDemoLocation/);
  assert.match(source,/adminCanManageCodes = adminAccess\?\.role === "owner"/);
- assert.match(source,/adminCanManageDevices = adminAccess\?\.role === "owner"/);
+ assert.match(source,/adminCanManageDevices = canManageDevices\(adminAccess\)/);
 });

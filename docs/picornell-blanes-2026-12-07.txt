@@ -1,0 +1,39 @@
+SQL EJECUTADO POR EL PROPIETARIO: CINCO RESULTADOS TRUE. FRONTEND EN PUBLICACIÓN v299.
+
+Solicitud: Picornell gestiona dispositivos e inventarios de todas las zonas del Lot 5;
+K1351/K1358/K1359 pasan a Blanes, conservando históricos.
+
+Implementación:
+- Capacidad nominativa privada por access_key, lote y ámbito devices/inventory.
+  Picornell conserva reports_viewer y su código; NO adquiere owner, gestión de
+  códigos, estado del sistema ni configuración global de materiales.
+- Sesión vigente + perfil vigente + capacidad explícita verificadas en servidor.
+- Listados de móviles, historial y auditores filtrados por lote en servidor.
+- Revocaciones mantienen wrappers de serialización, revisión optimista y trazas.
+- Inventarios y mínimos conservan funciones de cálculo, edición optimista,
+  registros de movimientos y reposiciones idempotentes. RLS de lectura por lote.
+- Permisos de informes existentes sin cambios. No modifica checklists/consumos.
+- K1351 4698NLJ, K1358 3294NLL, K1359 3290NLL: Girona inactiva, Blanes activa,
+  plantilla tsnu-k-v3, lot5_blanes_central. Filas históricas preservadas.
+- SQL combinado transaccional; si aparece una asignación incompatible o una
+  guardia abierta, se detiene y revierte también el cambio de permisos.
+
+Verificado:
+- Lectura en Supabase: perfil picornell reports_viewer; unidades activas en Girona,
+  sin permisos móviles, asignaciones ni guardias abiertas de esas tres unidades.
+- 21 comprobaciones de compatibilidad sobre funciones instaladas: true.
+- 481 tests generales: todos pasan.
+- tests/lot-management-db.mjs: pruebas PostgreSQL aisladas; cuatro zonas, denegación
+  lotes 7/10, RLS authenticated, expiración, no autoasignación privada, no escrituras
+  directas, conflicto de inventario, revisión de auditor, trabajos conservados,
+  reintentos de reposición y migración repetible, rollback del paquete completo.
+- tests/lot-management-browser.mjs: main.jsx real con adaptador aislado; login,
+  selector solo Lot5, cuatro zonas, edición/guardado/cierre, botones de dispositivos
+  y auditores, sin códigos; cero solicitudes externas.
+- Build Vite correcto; advertencia habitual de tamaño de bundle (sin nuevos errores).
+
+Entrega SQL: sql/picornell-and-blanes-2026-12-07.sql.
+Generador reproducible: scripts/prepare-picornell-management.mjs.
+Resultado esperado: cinco booleanos true. Después falta publicar el frontend y
+revisar la sesión de Picornell entrando de nuevo en admin. No reinstalar móviles.
+Preservar los cambios previos ajenos, especialmente la vista B1103 aún en revisión.

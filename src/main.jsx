@@ -5,11 +5,12 @@ import ChecklistDailyReminder from './ChecklistDailyReminder.jsx';
 import ReplenishmentPanel from './ReplenishmentPanel.jsx';
 import SupervisorConsumptionReview from './SupervisorConsumptionReview.jsx';
 import {replenishmentGroups,boundedReplenishment} from './replenishment.mjs';
-import {isReportsOnlyAccess,canReadAllReportZones,adminAccessLabel,canCorrectConsumption,canReadSystemStatus,canReadInoperability} from './admin-report-access.mjs';
+import {isReportsOnlyAccess,canReadAllReportZones,adminAccessLabel,canCorrectConsumption,canReadSystemStatus,canReadInoperability,hasLotManagement,canManageDevices,managementLots} from './admin-report-access.mjs';
 import {canUnitDeclareInoperability} from './unit-operability.mjs';
 import { stockEntryQuantity } from "./stock-entry-quantity.mjs";
 import { reportUnitVisible, filterReportUnits } from "./report-unit-visibility.mjs";
 import { reportUnitPopulation } from "./report-unit-population.mjs";
+import { reportUnitReinforcement } from "./report-unit-reinforcement.mjs";
 import { supervisorDraft, appendSupervisorConsumption, readSupervisorUnsent, saveSupervisorUnsent, clearSupervisorUnsent } from "./supervisor-consumption.mjs";
 import { confirmedDeviceAuthorization } from "./device-authorization.mjs";
 import { correctionService, tsnuCorrectionRows, consumptionCorrectionRequest } from "./consumption-correction-service.mjs";
@@ -1324,6 +1325,10 @@ function App() {
       setSystemStatus(null);
       setAdminAccess(data);
       setAdminOk(true);
+      if (hasLotManagement(data,'inventory')) {
+        setStockDemoLot(data.management_lot);
+        setStockDemoZone('');
+      }
       if (data.role === "supervisor" && data.zone) {
         setExportZone(data.zone);
         setStockDemoZone(data.zone);
@@ -1363,7 +1368,7 @@ function App() {
     const selected = svbAssignedGuard(localStorage.getItem(KEY.shift));
     if (!selected) return flash("No hay una guardia disponible para realizar el checklist");
     localStorage.setItem("cma_svb_checklist_context_v1", JSON.stringify({unit: displayUnit(assignedUnit), guardCode: selected.code, guardStartedAt: selected.start, guardEndsAt: selected.end, lot: assignedLot, zone: config.zone || unitZone(assignedUnit), checklist: "SVB", svbVariant: config.checklist}));
-    window.location.assign(new URL("./svb-zones.html?from=pwa-v298", window.location.href).href);
+    window.location.assign(new URL("./svb-zones.html?from=pwa-v299", window.location.href).href);
   }
   async function loadSystemStatus() {
     if(!canReadSystemStatus(adminAccess))return;
@@ -1680,7 +1685,7 @@ function App() {
     }
   }
   async function openDeviceManager() {
-    setDeviceLotFilter('');
+    setDeviceLotFilter(hasLotManagement(adminAccess,'devices') ? adminAccess.management_lot : '');
     setDeviceZoneFilter('');
     setDeviceServiceFilter('all');
     setShowRevokedDevices(false);
@@ -2756,6 +2761,7 @@ function App() {
           Unidad: checklist.unit,
           Población: reportUnitPopulation(LOTS, checklist.lot || exportLot, checklist.zone || exportZone, checklist.unit),
           Checklist: checklist.checklist_type || (isBpUnit(checklist.unit) ? 'BP · Polivalente' : 'SVB'),
+          Refuerzo: reportUnitReinforcement(checklist.lot || exportLot, checklist.zone || exportZone, checklist.unit),
           Vehículo: checklist.vehicle_label || '',
           "Fecha de envío": checklist.submitted_at ? madridDateTime(checklist.submitted_at).date : '',
           "Hora de checklist": checklist.submitted_at ? madridDateTime(checklist.submitted_at).time : '',
@@ -3554,7 +3560,8 @@ function App() {
     adminCanAccessAllReportZones = canReadAllReportZones(adminAccess),
     adminCanAccessAllZones = ["owner", "logistics"].includes(adminAccess?.role),
     adminCanManageCodes = adminAccess?.role === "owner",
-    adminCanManageDevices = adminAccess?.role === "owner",
+    adminCanManageDevices = canManageDevices(adminAccess),
+    adminCanChooseStockZones = adminCanAccessAllZones || hasLotManagement(adminAccess,'inventory'),
     adminCanManageMinimums = canManageWarehouseMinimums(adminAccess, stockScope),
     selectedCorrectionRecord = correctionRows.find((row) => row.id === correctionIncidentId) || null,
     selectedCorrectionMaterials = [...new Set([
@@ -3580,7 +3587,7 @@ function App() {
     <div className="app">
       <header className="header">
         <div className="header-copy">
-          <h1>Control de material <span className="app-version">v298</span></h1>
+          <h1>Control de material <span className="app-version">v299</span></h1>
           <small>
             {mode === "admin" ? "Administración" : currentChecklistConfig.service === 'TSNU' ? "Checklist TSNU" : "Registro de consumo"}
           </small>
@@ -4280,7 +4287,7 @@ function App() {
               {!deviceAuditOpen && <div className="device-table-filters">
               <label>Lote
                 <select value={deviceLotFilter} onChange={e=>{setDeviceLotFilter(e.target.value);setDeviceZoneFilter('');}}>
-                  <option value="">Todos los lotes</option>{Object.keys(LOTS).map(name=><option key={name}>{name}</option>)}
+                  {!hasLotManagement(adminAccess,'devices')&&<option value="">Todos los lotes</option>}{managementLots(adminAccess,Object.keys(LOTS)).map(name=><option key={name}>{name}</option>)}
                 </select>
               </label>
               <label>Supervisión
@@ -4847,7 +4854,7 @@ function App() {
                   {adminAccessLabel(adminAccess)}
                 </strong>
                 <span>
-                  {adminReportOnly ? "Solo consulta y descarga de informes · Todos los lotes y zonas" : adminCanAccessAllZones ? "Acceso a todas las zonas" : "Acceso limitado a su zona"}
+                  {hasLotManagement(adminAccess,'inventory') ? `Gestión de dispositivos e inventarios · ${adminAccess.management_lot} · Todas sus zonas` : adminReportOnly ? "Solo consulta y descarga de informes · Todos los lotes y zonas" : adminCanAccessAllZones ? "Acceso a todas las zonas" : "Acceso limitado a su zona"}
                 </span>
               </div>
               <div className="toolbar">
@@ -4914,7 +4921,7 @@ function App() {
                     <button className="secondary" onClick={exportStockInventory} disabled={stockRemoteLoading || !stockDemoReady}>
                       Exportar inventario
                     </button>
-                    {(adminCanAccessAllZones || adminAccess?.zone === stockDemoZone) && (
+                    {(adminCanChooseStockZones || adminAccess?.zone === stockDemoZone) && (
                       <button className="primary" onClick={() => setStockReplenishmentOpen(true)} disabled={stockRemoteLoading || !stockRemoteLoaded || !stockDemoReady}>
                         Qué llevar a cada almacén
                       </button>
@@ -4935,7 +4942,7 @@ function App() {
                         setStockDemoZone("");
                       }}
                     >
-                      {Object.keys(LOTS).map((lot) => (
+                      {managementLots(adminAccess,Object.keys(LOTS)).map((lot) => (
                         <option key={lot}>{lot}</option>
                       ))}
                     </select>
@@ -4949,7 +4956,7 @@ function App() {
                     >
                       <option value="">Selecciona...</option>
                       {Object.keys(LOTS[stockDemoLot] || {})
-                        .filter((zone) => adminCanAccessAllZones || zone === adminAccess?.zone)
+                        .filter((zone) => adminCanChooseStockZones || zone === adminAccess?.zone)
                         .sort((a, b) => a.localeCompare(b))
                         .map((zone) => (
                           <option key={zone}>{zone}</option>
@@ -5429,17 +5436,17 @@ function MobileAppRouter(){
   window.addEventListener('cma-mobile-role-changed',refresh);window.addEventListener('storage',storageChanged);window.addEventListener('hashchange',refresh);
   return()=>{window.removeEventListener('cma-mobile-role-changed',refresh);window.removeEventListener('storage',storageChanged);window.removeEventListener('hashchange',refresh);};
  },[]);
- if(routeMode==='worker'&&(role==='auditor'||setupIntent||unresolved))return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v298" provisional={setupIntent||unresolved}
+ if(routeMode==='worker'&&(role==='auditor'||setupIntent||unresolved))return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v299" provisional={setupIntent||unresolved}
   beforeAuthorize={()=>{const issue=unitProfileTransitionIssue(localStorage);if(issue)throw new Error(issue);}}
   onCancelSetup={state=>{returnFromAuditorSetup(localStorage,state,{provisional:setupIntent,unresolved:!!readMobileProfileTransition(localStorage)});setSetupIntent(false);setUnresolved(false);setRole(localStorage.getItem(AUDITOR_MODE_KEY));}}
   onAuthorized={profile=>{commitVerifiedAuditorRoute(localStorage,profile);setRole('auditor');setSetupIntent(false);setUnresolved(false);}}
   onLeave={()=>{localStorage.removeItem(AUDITOR_MODE_KEY);setSetupIntent(false);setUnresolved(false);setRole(null);}}/></React.Suspense>;
  return <App/>;
 }
-createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v298"/><MobileAppRouter /></>);
+createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v299"/><MobileAppRouter /></>);
 if ("serviceWorker" in navigator)
   addEventListener("load", () =>
-    navigator.serviceWorker.register("./sw.js?v=298", {
+    navigator.serviceWorker.register("./sw.js?v=299", {
       updateViaCache: "none",
     }),
   );

@@ -3,6 +3,7 @@
 // only after its database, assignments, permissions and minimum rules are ready.
 import { DEFAULT_STOCK_LOT, DEFAULT_STOCK_ZONE } from './warehouse-defaults.mjs';
 import { STAGED_WAREHOUSE_DEPLOYMENTS } from './warehouse-expansion.mjs';
+import { hasLotManagement } from './admin-report-access.mjs';
 export { DEFAULT_STOCK_LOT, DEFAULT_STOCK_ZONE } from './warehouse-defaults.mjs';
 
 export const WAREHOUSE_DEPLOYMENTS = [{
@@ -56,6 +57,7 @@ export function getWarehouseScope(lot, zone, deployments = WAREHOUSE_DEPLOYMENTS
 export function canAccessWarehouseScope(access, scope) {
   if (!scope) return false;
   if (["owner", "logistics"].includes(access?.role)) return true;
+  if (hasLotManagement(access,'inventory')) return scope.lot===access.management_lot;
   return access?.role === "supervisor" && access.zone === scope.zone &&
     (!access.lot || access.lot === scope.lot);
 }

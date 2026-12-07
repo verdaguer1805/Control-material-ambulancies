@@ -18,6 +18,6 @@ test('admin displays only latest authorization, never first registration or last
  assert.doesNotMatch(ui,/row\.(created_at|updated_at)/);
  assert.equal(auditorLastAuthorization({created_at:'2026-10-01',updated_at:'2026-11-27'}),null);
  assert.equal(auditorLastAuthorization({created_at:'2026-10-01',updated_at:'2026-11-28',last_authorized_at:'2026-11-27T12:00:00Z'}),'2026-11-27T12:00:00Z');
- assert.match(ui,/\['owner','supervisor'\].includes\(access\?\.role\)/);
+ assert.match(ui,/canManageAuditors\(access\)/);
  assert.match(sql,/jsonb_agg\(to_jsonb\(p\)/);
 });

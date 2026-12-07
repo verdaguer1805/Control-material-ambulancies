@@ -3,6 +3,7 @@ import {supabase} from './supabase';
 import {auditorRegistrationLabel} from './auditor-client.mjs';
 import {auditorLastAuthorization,auditorAdminRequest,auditorAdminError} from './auditor-admin.mjs';
 import './auditor-manager.css';
+import {canManageAuditors} from './admin-report-access.mjs';
 
 const productionCall=(name,args)=>auditorAdminRequest(supabase,name,args);
 function AuditorAccessDialog({target,notice,busy,onCancel,onConfirm}){
@@ -22,7 +23,7 @@ function AuditorAccessDialog({target,notice,busy,onCancel,onConfirm}){
 export default function AuditorManager({access,compact=false,rpc=productionCall}){
  const [open,setOpen]=useState(false),[rows,setRows]=useState([]),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[target,setTarget]=useState(null),[stale,setStale]=useState(true);
  const inFlight=useRef(false);
- if(!['owner','supervisor'].includes(access?.role))return null;
+ if(!canManageAuditors(access))return null;
  async function readRows(){
   const data=await rpc('list_mobile_auditors');
   if(!Array.isArray(data)||data.some(row=>!row||typeof row.user_id!=='string'||typeof row.active!=='boolean'))throw new Error('AUDITOR_LIST_NOT_CONFIRMED');

@@ -1,0 +1,15 @@
+v299 - Picornell: gestió Lot 5 i tres unitats TSNU a Blanes (2026-12-07)
+
+SQL executat pel propietari; cinc comprovacions true.
+Picornell manté reports_viewer, amb capacitats explícites de dispositius i
+inventaris limitades al Lot 5. No es converteix en propietari; no gestiona codis.
+K1351/K1358/K1359: Blanes, magatzem central, plantilla tsnu-k-v3.
+Històrics conservats. Sense canvis de claus locals, plantilles en curs,
+Informes de checklist/incidències: columna Refuerzo amb PIUC per G469 i G437
+exclusivament a Figueres, Lot 5; no canvia el tipus de checklist ni les respostes.
+consums, enviaments, autoritzacions dels altres perfils ni proteccions d'actualització.
+Exclosos els canvis locals de fotos/admin i de la plantilla B1103 encara en revisió.
+
+Proves: suite general, PostgreSQL aïllat de permisos i rollback, navegador
+amb adaptador local i peticions externes bloquejades. No proves d'escriptura
+en producció. Verificació posterior del desplegament i recursos públics.
