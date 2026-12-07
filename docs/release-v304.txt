@@ -1,0 +1,12 @@
+v304 - Informe de inoperatividades en una sola hoja
+
+Picornell: todas las zonas del Lot 5, con columna Zona y sin acceso a otros lotes.
+Supervisores: lote y zona autorizados, validados también en el servidor en cada página.
+Propietario: selección de lote y zona o todas las zonas del lote.
+Futuros subresponsables: ámbito por configuración de lote, sin crear nuevos perfiles.
+
+SQL: inoperability-report-scope-v1.sql. El usuario confirma los dos indicadores true.
+Solo modifica funciones de lectura; no modifica incidencias, horas, consumos, asignaciones ni checklists.
+La descarga no entrega archivos parciales ante errores. Permite cerrar y reintentar.
+Pruebas: permisos, paginación, Excel de una hoja, conservación de horas históricas,
+caducidad de sesiones, anonimato, aislamiento de lotes y zonas y reaplicación del SQL.
