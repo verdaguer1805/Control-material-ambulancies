@@ -1,3 +1,4 @@
+import {checklistItemDisplayName} from '../public/checklists/checklist-item-display.js';
 import { SVB_LEFT_WALL_SECTIONS } from './svb-left-wall-data.mjs';
 import { SVB_FRONT_WALL_SECTIONS } from './svb-front-wall-data.mjs';
 import { SVB_RIGHT_ZONE_SECTIONS } from './svb-right-zone-data.mjs';
@@ -22,7 +23,7 @@ const svbAreas = [
   ['Zona derecha', SVB_RIGHT_ZONE_SECTIONS], ['Puerta corredera izquierda', SVB_DOOR_SECTIONS],
   ['Cabina de conducción', [{ id: 'cabina', title: 'Cabina de conducción', items: SVB_CABIN_ITEMS }]],
 ];
-export function checklistReferenceSections(type) {
+function rawChecklistReferenceSections(type) {
   if(type==='Logística')return SL_DRAFT_SECTIONS.map(s=>({key:s.id,area:s.area,title:s.title,groups:[{title:'',items:s.items.map(slDraftItemLabel)}]}));
   if(type==='BP')return BP_ZONES.flatMap(zone=>zone.groups.map(section=>({
     key:section.id,area:zone.title,title:section.title,
@@ -42,6 +43,9 @@ export function checklistReferenceSections(type) {
   return (type==='B1103'?b1103RevisedGroups():TSNU_CHECKLIST_CATALOGS[type]).map(([title, items], index) => ({
     key: `${type}:${index}`, area: '', title, groups: [{ title: '', items: items.map(tsnuChecklistItemLabel) }],
   }));
+}
+export function checklistReferenceSections(type) {
+  return rawChecklistReferenceSections(type).map(section=>({...section,groups:section.groups.map(group=>({...group,items:group.items.map(checklistItemDisplayName)}))}));
 }
 const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export function filterChecklistReference(sections, area, query) {

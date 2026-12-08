@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {checklistItemDisplayName} from '../public/checklists/checklist-item-display.js';
 import assert from 'node:assert/strict';
 import { canReadChecklistReference, checklistReferenceSections, filterChecklistReference } from '../src/checklist-reference.mjs';
 import { auditItems } from '../src/vehicle-audit.mjs';
@@ -16,7 +17,7 @@ test('template reference is restricted to operational admin roles', () => {
 });
 test('SVB reference keeps the complete catalog and compartment 8 search is precise', () => {
   const sections = checklistReferenceSections('SVB 4x4');
-  assert.deepEqual(sections.flatMap(section => section.groups.flatMap(group => group.items)), auditItems('SVB 4x4').map(item => item.label));
+  assert.deepEqual(sections.flatMap(section => section.groups.flatMap(group => group.items)), auditItems('SVB 4x4').map(item => checklistItemDisplayName(item.label)));
   const normalize = label => label.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const unitAreas = [['Zona izquierda',SVB_LEFT_WALL_SECTIONS], ['Zona frontal',SVB_FRONT_WALL_SECTIONS],
     ['Zona derecha',SVB_RIGHT_ZONE_SECTIONS], ['Puerta corredera izquierda',SVB_DOOR_SECTIONS],
@@ -25,7 +26,7 @@ test('SVB reference keeps the complete catalog and compartment 8 search is preci
   for (const [area, rows] of unitAreas) for (const section of rows.filter(row => !row.pendingDefinition)) {
     const reference = sections.find(row => row.key === `${area}:${section.id}`);
     const unitItems = section.groups ? section.groups.flatMap(group => group.items) : section.items;
-    assert.deepEqual(reference.groups.flatMap(group => group.items).map(normalize), unitItems.map(normalize));
+    assert.deepEqual(reference.groups.flatMap(group => group.items).map(normalize), unitItems.map(checklistItemDisplayName).map(normalize));
   }
   const hits = filterChecklistReference(sections, '', 'compartiment 8');
   assert.equal(hits.length, 3);

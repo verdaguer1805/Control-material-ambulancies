@@ -1,3 +1,4 @@
+import {checklistItemDisplayName} from '../public/checklists/checklist-item-display.js';
 import {withMissingChecklists} from './checklist-report-format.mjs';
 export function bpReportSheet(XLSX,records,roster,from,to,dateTime){
  // Do not label days before the BP operational launch as missed reviews.
@@ -10,7 +11,7 @@ export function bpReportSheet(XLSX,records,roster,from,to,dateTime){
   summaryRows.push(rows.length);
   rows.push([date,r.unit,r.vehicle_label||'',when.date||'',when.time||'',!r.submitted_at?'No realizado':issues.length?'Con incidencia':'Correcto',issues.length?`+ Desplegar (${issues.length})`:'—']);
   options.push({hpt:32});
-  for(const i of issues){rows.push(['Incidencia',i.section,i.label,'','',i.note||'','']);options.push({hpt:64,hidden:true,level:1});}
+  for(const i of issues){rows.push(['Incidencia',i.section,checklistItemDisplayName(i.label),'','',i.note||'','']);options.push({hpt:64,hidden:true,level:1});}
  }
  const sheet=XLSX.utils.aoa_to_sheet(rows);sheet['!cols']=[16,14,14,16,14,22,26].map(wch=>({wch}));sheet['!rows']=options;sheet['!outline']={above:true};
  for(let r=0;r<rows.length;r++)for(let c=0;c<7;c++){const cell=sheet[XLSX.utils.encode_cell({r,c})];if(!cell)continue;

@@ -1,0 +1,11 @@
+v306 - Kit de venoclisis
+
+Normaliza el nombre visible Kit de vías a Kit de venoclisis en SVB, SVB 4x4 y BP,
+incluyendo unidades, auditorías, consultas de plantillas e informes.
+No modifica catálogos originales, claves de respuestas, notas, cantidades ni snapshots.
+Los checklists empezados conservan su correspondencia con los identificadores antiguos.
+El cambio es compartido por todos los lotes y zonas y no requiere SQL.
+No modifica permisos, asignaciones, inventarios ni el flujo de envío.
+
+Pruebas específicas: alias de presentación, referencias de todos los tipos,
+marcas SVB antiguas, refresco de auditorías BP con observaciones y caché sin conexión.

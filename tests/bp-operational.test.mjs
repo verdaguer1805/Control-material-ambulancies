@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {checklistItemDisplayName} from '../public/checklists/checklist-item-display.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import XLSX from 'xlsx-js-style';
@@ -36,7 +37,7 @@ test('BP pending report does not blame units for dates before operational launch
 test('BP units, audits and reference use exactly the same 281 items, without duplication',()=>{
  assert.equal(BP_ITEMS.length,281);assert.equal(new Set(BP_ITEMS.map(i=>i.id)).size,281);
  assert.deepEqual(auditItems('Polivalente'),BP_ITEMS);
- assert.deepEqual(checklistReferenceSections('BP').flatMap(s=>s.groups.flatMap(g=>g.items)),BP_ITEMS.map(i=>i.label));
+ assert.deepEqual(checklistReferenceSections('BP').flatMap(s=>s.groups.flatMap(g=>g.items)),BP_ITEMS.map(i=>checklistItemDisplayName(i.label)));
  assert.deepEqual(BP_ITEMS.map(i=>i.id).sort(),BP_CHECKLIST_SECTIONS.flatMap(s=>s.items.map(i=>i.id)).sort());
  assert.equal(BP_ZONES.length,7);
  for(const z of BP_ZONES)for(const p of z.points)assert.ok(bpPointItems(z,p[0]).length);

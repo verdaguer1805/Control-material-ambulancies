@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {checklistItemDisplayName} from '../public/checklists/checklist-item-display.js';
 import ChecklistObservation from './ChecklistObservation.jsx';
 import {BP_ZONES,bpDraftPointItems,bpLegacyItems,bpStatus} from './bp-operational.mjs';
 import './vehicle-audit-map.css';
@@ -11,8 +12,8 @@ export default function BpChecklistMap({draft,update,busy=false,readOnly=false,o
  function mark(id,value){update({...draft,answers:{...draft.answers,[id]:value}});}
  const renderItems=(visibleItems=items)=> <>{!readOnly&&<button type="button" className="secondary full" disabled={locked} onClick={()=>{const answers={...draft.answers};for(const i of visibleItems)if(answers[i.id]!=='issue')answers[i.id]='ok';update({...draft,answers});}}>✓ Marcar todo correcto</button>}
  {[...new Set(visibleItems.map(i=>i.section))].map(section=><div key={section}><h4>{section}</h4>{visibleItems.filter(i=>i.section===section).map(i=><div key={i.id} className={`audit-item ${draft.answers[i.id]||'pending'}`}>
- <strong>{i.label}</strong>{!readOnly&&<div className="audit-choices"><button type="button" className={`yes ${draft.answers[i.id]==='ok'?'active':''}`} disabled={locked} aria-label={`Correcto: ${i.label}`} onClick={()=>mark(i.id,'ok')}>✓</button><button type="button" className={`no ${draft.answers[i.id]==='issue'?'active':''}`} disabled={locked} aria-label={`Incidencia: ${i.label}`} onClick={()=>mark(i.id,'issue')}>✕</button></div>}
- {draft.answers[i.id]==='issue'&&<ChecklistObservation label={i.label} disabled={locked} value={draft.notes?.[i.id]||''} onChange={value=>update({...draft,notes:{...draft.notes,[i.id]:value},confirmedAt:null})}/>}
+ <strong>{checklistItemDisplayName(i.label)}</strong>{!readOnly&&<div className="audit-choices"><button type="button" className={`yes ${draft.answers[i.id]==='ok'?'active':''}`} disabled={locked} aria-label={`Correcto: ${checklistItemDisplayName(i.label)}`} onClick={()=>mark(i.id,'ok')}>✓</button><button type="button" className={`no ${draft.answers[i.id]==='issue'?'active':''}`} disabled={locked} aria-label={`Incidencia: ${checklistItemDisplayName(i.label)}`} onClick={()=>mark(i.id,'issue')}>✕</button></div>}
+ {draft.answers[i.id]==='issue'&&<ChecklistObservation label={checklistItemDisplayName(i.label)} disabled={locked} value={draft.notes?.[i.id]||''} onChange={value=>update({...draft,notes:{...draft.notes,[i.id]:value},confirmedAt:null})}/>}
  </div>)}</div>)}</>;
  return <div className="audit-view">{!zone?<>{BP_ZONES.map(z=><button type="button" key={z.id} className={`audit-zone ${bpStatus(draft.answers,bpDraftPointItems(draft,z))}`} onClick={()=>{setZoneId(z.id);setPoint(null);onReviewOpenChange(z.id==='cabin');}}><span className="audit-dot"/><span>{z.title}</span><span>›</span></button>)}{legacy.length>0&&<section><h3>Material de plantilla anterior</h3>{renderItems(legacy)}</section>}</>:<>
  <button type="button" className="secondary" onClick={()=>{setZoneId('');setPoint(null);onReviewOpenChange(false);}}>← Zonas BP · Polivalente</button><h3>{zone.title}</h3>

@@ -56,7 +56,7 @@ function UnitToAuditorDialog({change,onCancel,onConfirm}){
   <button type="button" className="primary full" onClick={onConfirm}>Sí, usar como auditor</button>
  </dialog>;
 }
-export default function AuditorPortal({onLeave,onCancelSetup,beforeAuthorize,onAuthorized,provisional=false,rpc=productionCall,storage:localStorage=window.localStorage,simulation=false,version='v305'}){
+export default function AuditorPortal({onLeave,onCancelSetup,beforeAuthorize,onAuthorized,provisional=false,rpc=productionCall,storage:localStorage=window.localStorage,simulation=false,version='v306'}){
  const call=rpc;
  const [cachedProfile]=useState(()=>readOfflineAuditor(localStorage));
  const [canReview,setCanReview]=useState(!!cachedProfile),[connectionNote,setConnectionNote]=useState(cachedProfile?'Revisión local disponible. Comprobando conexión para el envío...':'');

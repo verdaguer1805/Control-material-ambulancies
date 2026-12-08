@@ -23,8 +23,8 @@ export default function VehicleAuditMap({draft,update,busy,offlineReview=false})
   function markAll(){const answers={...draft.answers};for(const item of items)if(!isSvbKitSeal(item.label)&&answers[item.id]!=='issue')answers[item.id]='ok';update({...draft,answers,confirmedAt:null});}
   const row=item=><div className={`audit-item ${draft.answers[item.id]||'pending'}`} key={item.id}>
     <strong>{materialDisplayName(item.label)}</strong><div className="audit-choices">
-      <button type="button" disabled={locked} className={draft.answers[item.id]==='ok'?'yes active':'yes'} aria-label={`${isSvbKitSeal(item.label)?'Sí':'Correcto'}: ${item.label}`} onClick={()=>mark(item,'ok')}>{isSvbKitSeal(item.label)?'Sí':'✓'}</button>
-      <button type="button" disabled={locked} className={draft.answers[item.id]==='issue'?'no active':'no'} aria-label={`${isSvbKitSeal(item.label)?'No':'Incidencia'}: ${item.label}`} onClick={()=>mark(item,'issue')}>{isSvbKitSeal(item.label)?'No':'✕'}</button>
+      <button type="button" disabled={locked} className={draft.answers[item.id]==='ok'?'yes active':'yes'} aria-label={`${isSvbKitSeal(item.label)?'Sí':'Correcto'}: ${materialDisplayName(item.label)}`} onClick={()=>mark(item,'ok')}>{isSvbKitSeal(item.label)?'Sí':'✓'}</button>
+      <button type="button" disabled={locked} className={draft.answers[item.id]==='issue'?'no active':'no'} aria-label={`${isSvbKitSeal(item.label)?'No':'Incidencia'}: ${materialDisplayName(item.label)}`} onClick={()=>mark(item,'issue')}>{isSvbKitSeal(item.label)?'No':'✕'}</button>
     </div>
     {draft.answers[item.id]==='issue'&&<ChecklistObservation label={item.label} disabled={locked} value={draft.notes?.[item.id]||''} onChange={value=>update({...draft,notes:{...draft.notes,[item.id]:value},confirmedAt:null})}/>}
   </div>;

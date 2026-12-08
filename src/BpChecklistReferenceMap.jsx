@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {checklistItemDisplayName} from '../public/checklists/checklist-item-display.js';
 import {bpItemLabel} from './bp-quantity.mjs';
 import {BP_PHOTO_DRAFT,bpPhotoSections} from './bp-photo-draft.mjs';
 import './vehicle-audit-map.css';
@@ -22,7 +23,7 @@ export default function BpChecklistReferenceMap(){
    <header><div><small>{zone.title} · Solo consulta</small><h3>Compartimento {point[0]}</h3></div><button type="button" autoFocus className="secondary" aria-label="Cerrar compartimento" onClick={()=>setPoint(null)}>×</button></header>
    <div className="audit-items">
     {!sections.length&&<p>Pendiente de confirmar qué material corresponde a este punto.</p>}
-    {sections.map(s=><div key={s.id}><h4>{s.title}</h4><ul>{s.items.map(item=><li key={item.id}>{bpItemLabel(item)}</li>)}</ul></div>)}
+    {sections.map(s=><div key={s.id}><h4>{s.title}</h4><ul>{s.items.map(item=><li key={item.id}>{checklistItemDisplayName(bpItemLabel(item))}</li>)}</ul></div>)}
    </div><footer><button type="button" className="primary full" onClick={()=>setPoint(null)}>Volver a la fotografía</button></footer>
   </section></div>}
  </div>;
