@@ -12,7 +12,7 @@ export const SVB_FRONT_WALL_SECTIONS = [
   { id: 4, title: "Compartimento 4", items: ["Cánula Guedel nº 00 · 2 unidades", "Cánula Guedel nº 0 · 2 unidades", "Cánula Guedel nº 1 · 2 unidades", "Cánula Guedel nº 1,5 · 3 unidades", "Cánula Guedel nº 2 · 3 unidades", "Cánula Guedel nº 3 · 3 unidades", "Cánula Guedel nº 4 · 3 unidades", "Cánula Guedel nº 5 · 3 unidades", "Filtro respiratorio · 2 unidades"] },
   { id: 5, title: "Compartimento 5", items: ["Mascarilla de oxígeno de adulto · 4 unidades", "Mascarilla de oxígeno de adulto con reservorio · 4 unidades"] },
   { id: 6, title: "Compartimento 6", items: ["Mascarilla de oxígeno pediátrica · 2 unidades", "Mascarilla de oxígeno pediátrica con reservorio · 2 unidades", "Alargadera de oxígeno · 5 unidades", "Gafas nasales pediátricas · 1 unidad", "Mascarilla nebulizadora pediátrica · 1 unidad"] },
-  { id: 7, title: "Compartimento 7", items: ["Bolsa para vómito · 10 unidades", "Kit de vías · 1 unidad", "Gafas nasales · 4 unidades", "Mascarilla nebulizadora adulta · 1 unidad"] },
+  { id: 7, title: "Compartimento 7", items: ["Bolsa para vómito · 10 unidades", "Kit de vías · 2 unidades", "Gafas nasales · 4 unidades", "Mascarilla nebulizadora adulta · 1 unidad", "Suero fisiológico 500 ml · 2 unidades"] },
   { id: 8, title: "Compartimento 8", items: ["Suero fisiológico 500 ml · 2 unidades"] },
   { id: 9, title: "Compartimento 9", items: ["Productos de limpieza", "Bomba de vacío manual · 1 unidad"] },
   { id: 10, title: "Maleta de primera intervención", groups: [
@@ -34,8 +34,21 @@ export const SVB_FRONT_WALL_SECTIONS = [
 SVB_FRONT_WALL_SECTIONS.find(section=>section.id===2).groups.find(group=>group.title==='Kit de quemados').items.push(SVB_KIT_SEALS.quemados);
 
 export function frontSectionItems(section) { return section.groups ? section.groups.flatMap((group) => group.items) : section.items; }
+export const SVB_FRONT_WALL_V1 = SVB_FRONT_WALL_SECTIONS.map(section=>section.id===7?{...section,items:['Bolsa para vómito · 10 unidades','Kit de vías · 1 unidad','Gafas nasales · 4 unidades','Mascarilla nebulizadora adulta · 1 unidad']}:section);
+// Pin by guard and vehicle before the first answer. Never rewrite saved marks/notes.
+export function pinSvbFrontVersion(storage,context,vehicle) {
+  const scope=`${context.unit}:${context.guardCode}:${vehicle}`;
+  const key=`cma_svb_front_version_v1:${context.lot}:${scope}`;
+  const saved=storage.getItem(key);
+  if(saved!==null){if(!['1','2'].includes(saved))throw new Error('Versión frontal no válida. Las respuestas se conservan.');return Number(saved);}
+  const started=['left','front','right','cabin','door'].some(zone=>storage.getItem(`cma_svb_${zone}_${zone==='right'?'zone':'wall'}_mobile_test_v1:${scope}`)!==null)
+    ||storage.getItem(`cma_svb_submitted_v1:${scope}`)!==null;
+  const version=started?1:2;storage.setItem(key,String(version));return version;
+}
+export function unitSvbFrontSections(storage,context,vehicle){return pinSvbFrontVersion(storage,context,vehicle)===1?SVB_FRONT_WALL_V1:SVB_FRONT_WALL_SECTIONS;}
 export function frontRequiredSections(sections, answers, confirmed) {
-  return sections.map(section=>preserveConfirmedKitSeals(section,answers,confirmed)).filter(section => !section.pendingDefinition && !(confirmed && section.id === 3 && !Object.hasOwn(answers?.[3] || {}, 'Partes SEM · 1 bloc')));
+  const legacy=Object.hasOwn(answers?.[7]||{},'Kit de vías · 1 unidad')&&!Object.hasOwn(answers?.[7]||{},'Kit de vías · 2 unidades');
+  return sections.map(section=>legacy&&section.id===7?SVB_FRONT_WALL_V1.find(s=>s.id===7):section).map(section=>preserveConfirmedKitSeals(section,answers,confirmed)).filter(section => !section.pendingDefinition && !(confirmed && section.id === 3 && !Object.hasOwn(answers?.[3] || {}, 'Partes SEM · 1 bloc')));
 }
 export function frontSectionStatus(section, answers) {
   if (section.pendingDefinition) return "undefined";

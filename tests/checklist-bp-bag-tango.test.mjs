@@ -29,11 +29,13 @@ test('only Tangos receive the front hammer, including audits in any lot',()=>{
   assert.deepEqual(auditItems('TSNU',family+'999').map(i=>i.label),tsnuChecklistItems(family+'999').map(tsnuChecklistItemLabel));
  }
 });
-test('moved BP items retain pending answers and notes, new bag items need review',()=>{
+test('saved BP catalogs retain answers and notes; only new catalogs require newly added items',()=>{
  const moved=BP_ITEMS.find(i=>i.id==='bp-item-289');
  const old={type:'Polivalente',vehicle:'5438',catalog:[{...moved,section:'Old section'}],answers:{[moved.id]:'issue'},notes:{[moved.id]:'Comprobar'}};
  const next=refreshPendingAudit(old);
  assert.equal(next.answers[moved.id],'issue');assert.equal(next.notes[moved.id],'Comprobar');
- assert.throws(()=>bpPayload(next),/Completa/);
+ assert.deepEqual(next,old);
+ assert.equal(bpPayload(next).p_items[0].note,'Comprobar');
+ assert.throws(()=>bpPayload({...next,catalog:BP_ITEMS}),/Completa/);
  const sent={...old,confirmedAt:'2026-11-18'};assert.equal(refreshPendingAudit(sent),sent);
 });

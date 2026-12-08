@@ -48,7 +48,7 @@ export function auditComplete(draft) {
   return validAuditVehicle(draft?.vehicle) && AUDIT_TYPES.includes(draft?.type) && items.length > 0 && items.every(item => ['ok','issue'].includes(draft.answers?.[item.id]));
 }
 export function refreshPendingAudit(draft) {
-  if (draft.confirmedAt || draft.type==='Logística' || isSvbChecklist(draft.type) || (draft.type==='TSNU' && isB1103Checklist(draft.vehicle))) return draft;
+  if (draft.confirmedAt || draft.type==='Polivalente' || draft.type==='Logística' || isSvbChecklist(draft.type) || (draft.type==='TSNU' && isB1103Checklist(draft.vehicle))) return draft;
   const catalog=auditItems(draft.type,draft.vehicle),answers={},notes={};
   for(const item of catalog){
     const previous=draft.catalog.find(old=>(draft.type==='Polivalente'?old.id===item.id:old.section===item.section) && old.label===item.label);

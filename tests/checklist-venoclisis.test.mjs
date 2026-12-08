@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {checklistItemDisplayName} from '../public/checklists/checklist-item-display.js';
 import {materialDisplayName} from '../src/material-display.mjs';
 import {CHECKLIST_REFERENCE_TYPES,checklistReferenceSections,filterChecklistReference} from '../src/checklist-reference.mjs';
-import {SVB_FRONT_WALL_SECTIONS,frontSectionStatus} from '../src/svb-front-wall-data.mjs';
+import {SVB_FRONT_WALL_SECTIONS,SVB_FRONT_WALL_V1,frontSectionStatus} from '../src/svb-front-wall-data.mjs';
 import {frontSectionStatus as mobileStatus} from '../public/checklists/svb-front-wall-data.js';
 import {auditItems,refreshPendingAudit} from '../src/vehicle-audit.mjs';
 
@@ -23,14 +23,14 @@ test('every reference checklist uses the display alias without modifying operati
     const sections=checklistReferenceSections(type);
     const labels=sections.flatMap(s=>s.groups.flatMap(g=>g.items));
     assert(!labels.some(label=>/^kit de v[ií]as\b/i.test(label)),type);
-    if(labels.includes(updated))found.push(type);
+    if(labels.some(label=>label.startsWith('Kit de venoclisis · ')))found.push(type);
   }
   assert.deepEqual(found,['SVB','SVB 4x4','BP']);
-  assert(SVB_FRONT_WALL_SECTIONS.find(s=>s.id===7).items.includes(old));
+  assert(SVB_FRONT_WALL_SECTIONS.find(s=>s.id===7).items.includes('Kit de vías · 2 unidades'));
   assert(filterChecklistReference(checklistReferenceSections('SVB'),'Zona frontal','venoclisis').some(s=>s.key==='Zona frontal:7'));
 });
 test('started and confirmed SVB answer keys remain valid for normal and 4x4 checklists',()=>{
-  const section=SVB_FRONT_WALL_SECTIONS.find(s=>s.id===7);
+  const section=SVB_FRONT_WALL_V1.find(s=>s.id===7);
   for(const status of ['ok','issue']){
     const answers={7:Object.fromEntries(section.items.map(item=>[item,item===old?status:'ok']))};
     const before=JSON.stringify(answers);
@@ -42,7 +42,7 @@ test('started and confirmed SVB answer keys remain valid for normal and 4x4 chec
   }
 });
 test('BP audit refresh preserves saved kit marks and notes, with the original id and label',()=>{
-  const catalog=auditItems('Polivalente');
+  const catalog=auditItems('Polivalente').map(i=>i.id==='bp-item-67'?{...i,label:old}:i);
   const item=catalog.find(i=>i.id==='bp-item-67');
   assert.equal(item.label,old);
   const draft={type:'Polivalente',catalog,answers:{[item.id]:'issue'},notes:{[item.id]:'Falta 1'},confirmedAt:null};

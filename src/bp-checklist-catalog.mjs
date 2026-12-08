@@ -82,7 +82,7 @@ export const BP_CHECKLIST_SECTIONS = [
   {
     id: "bp-section-65", area: "ZONA IZQUIERDA", title: "COMPARTIMENTO 3 – BOLSA 2", sourceRow: 65,
     items: [
-      {"id":"bp-item-67","label":"Kit de vías","quantity":"1","sourceRow":67},
+      {"id":"bp-item-67","label":"Kit de vías","quantity":"2","sourceRow":67},
     ],
   },
   {
@@ -301,7 +301,7 @@ export const BP_CHECKLIST_SECTIONS = [
   {
     id: "bp-section-246", area: "ZONA IZQUIERDA LATERAL", title: "CALENTADOR DE SUEROS", sourceRow: 246,
     items: [
-      {"id":"bp-item-248","label":"Suero fisiológico de 500 ml","quantity":"2","sourceRow":248},
+      {"id":"bp-item-248","label":"Suero fisiológico de 500 ml","quantity":"4","sourceRow":248},
     ],
   },
   {

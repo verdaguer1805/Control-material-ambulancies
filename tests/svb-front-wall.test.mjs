@@ -42,7 +42,7 @@ test("drawer three requires the SEM report block, except in already confirmed le
  assert.ok(frontRequiredSections(SVB_FRONT_WALL_SECTIONS,{3:{"Partes SEM · 1 bloc":"ok"}},true).some(s=>s.id===3));
 });
 test("front drawers seven and eight contain their assigned material",()=>{
-  assert.deepEqual(SVB_FRONT_WALL_SECTIONS.find(({id})=>id===7).items,["Bolsa para vómito · 10 unidades","Kit de vías · 1 unidad","Gafas nasales · 4 unidades","Mascarilla nebulizadora adulta · 1 unidad"]);
+  assert.deepEqual(SVB_FRONT_WALL_SECTIONS.find(({id})=>id===7).items,["Bolsa para vómito · 10 unidades","Kit de vías · 2 unidades","Gafas nasales · 4 unidades","Mascarilla nebulizadora adulta · 1 unidad","Suero fisiológico 500 ml · 2 unidades"]);
   assert.deepEqual(SVB_FRONT_WALL_SECTIONS.find(({id})=>id===8).items,["Suero fisiológico 500 ml · 2 unidades"]);
 });
 test("the first intervention bag keeps its internal groups",()=>{const section=SVB_FRONT_WALL_SECTIONS.find(({id})=>id===10);assert.ok(section.groups.length>=9);assert.ok(frontSectionItems(section).some((item)=>item.includes("Glucómetro")))});

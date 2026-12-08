@@ -29,7 +29,7 @@ test('started normal checklist keeps exact old answers and remains complete; nex
  assert.equal(pinSvbRightVersion(s,c,'5439'),1);
  const snapshot=svbAnswerSnapshot(s,c,'5439');assert.deepEqual(snapshot,{...answers,_template:{type:'SVB',version:1}});assert(svbReviewComplete(snapshot,false));
  assert.deepEqual(unitSvbRightSections(s,c,'5439'),SVB_NORMAL_RIGHT_V1);
- assert.equal(JSON.stringify([...s.m].filter(([k])=>!k.startsWith('cma_svb_right_version_v1:'))),before);
+ assert.equal(JSON.stringify([...s.m].filter(([k])=>!k.startsWith('cma_svb_right_version_v1:')&&!k.startsWith('cma_svb_front_version_v1:'))),before);
  assert.equal(pinSvbRightVersion(s,{...c,guardCode:'271126'},'5439'),2);
 });
 test('new checklist pins v2 before first answer and stays v2 on reopening in every lot/zone',()=>{

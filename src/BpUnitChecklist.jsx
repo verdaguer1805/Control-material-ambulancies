@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import BpChecklistMap from './BpChecklistMap.jsx';
-import {BP_ITEMS,bpDraftKey,bpPayload,bpSnapshot,bpStatus} from './bp-operational.mjs';
+import {BP_ITEMS,bpDraftKey,bpPayload,bpSnapshot,bpStatus,restoreBpDraft} from './bp-operational.mjs';
 import {svbAssignedGuard} from './svb-guard-window.mjs';
 import {readSvbVehicleAssignment,writeSvbVehicleAssignment} from './svb-vehicle-assignment.mjs';
 import {supabase} from './supabase';
@@ -21,7 +21,7 @@ export default function BpUnitChecklist({unit,lot,zone,shift,authorized}){
   if(!key)return;
   try{const raw=localStorage.getItem(key);const saved=raw?JSON.parse(raw):null;
    if(saved&&(!saved.answers||typeof saved.answers!=='object'||Array.isArray(saved.answers)||bpDraftKey(saved)!==key||saved.guardStartedAt!==guard.start))throw new Error('Borrador no válido');
-   setDraft(saved?{...saved,catalog:BP_ITEMS}:{unit,lot,zone,vehicle,guardCode:guard.code,guardStartedAt:guard.start,catalog:BP_ITEMS,answers:{},notes:{}});
+   setDraft(saved?restoreBpDraft(saved):{unit,lot,zone,vehicle,guardCode:guard.code,guardStartedAt:guard.start,catalog:BP_ITEMS,answers:{},notes:{}});
   }catch{setError('No se puede leer el borrador guardado. No se ha borrado. Contacta con supervisión.');}
  },[key]);
  function persist(next){try{localStorage.setItem(bpDraftKey(next),JSON.stringify(next));setDraft(next);setError('');return true;}catch{setError('No se ha podido guardar el cambio en este móvil. No cierres la pantalla y contacta con supervisión.');return false;}}
@@ -44,7 +44,7 @@ export default function BpUnitChecklist({unit,lot,zone,shift,authorized}){
    setError(message);showChecklistPendingDialog(message,checklistPendingLabel({...sent,type:'BP'}));}
   finally{sendLock.current=false;setBusy(false);}
  }
- const complete=draft&&bpStatus(draft.answers,BP_ITEMS.map(i=>i.id))!=='pending';
+ const complete=draft&&bpStatus(draft.answers,draft.catalog.map(i=>i.id))!=='pending';
  const snapshot=draft?bpSnapshot(draft):'';const pending=draft&&readChecklistPending(localStorage,{...draft,type:'BP'});const sent=complete&&draft.sentSnapshot===snapshot&&!pending;
  useEffect(()=>{if(!open||reviewing||!complete||busy||sent||pending||!authorized||!draft||key!==bpDraftKey(draft))return;
   if(prompted.current===snapshot)return;prompted.current=snapshot;
