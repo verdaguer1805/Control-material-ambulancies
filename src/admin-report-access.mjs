@@ -14,6 +14,6 @@ export const canCorrectConsumption=access=>['owner','supervisor'].includes(acces
 export const canReadSystemStatus=access=>access?.role==='owner';
 export const canReadInoperability=access=>['owner','supervisor',REPORTS_VIEWER_ROLE].includes(access?.role);
 export function adminAccessLabel(access){
-  if(access?.role==='owner' && access?.display_name==='Zoraida')return 'Zoraida';
+  if(typeof access?.display_name==='string' && access.display_name.trim())return access.display_name.trim();
   return access?.role===REPORTS_VIEWER_ROLE?(access.display_name||'SOTS-CAP PICORNELL'):access?.role==='owner'?'Propietario':access?.role==='logistics'?'Logística':`Supervisión ${access?.zone||''}`;
 }

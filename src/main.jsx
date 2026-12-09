@@ -6,6 +6,7 @@ import ReplenishmentPanel from './ReplenishmentPanel.jsx';
 import SupervisorConsumptionReview from './SupervisorConsumptionReview.jsx';
 import {replenishmentGroups,boundedReplenishment} from './replenishment.mjs';
 import {isReportsOnlyAccess,canReadAllReportZones,adminAccessLabel,canCorrectConsumption,canReadSystemStatus,canReadInoperability,hasLotManagement,canManageDevices,managementLots} from './admin-report-access.mjs';
+import {adminEventActor,fetchNamedDeviceHistory} from './admin-identity.mjs';
 import {canViewDevices,isSupervisorDeviceView,deviceListRpc,supervisorDeviceRows} from './supervisor-device-view.mjs';
 import {canUnitDeclareInoperability} from './unit-operability.mjs';
 import { stockEntryQuantity } from "./stock-entry-quantity.mjs";
@@ -1372,7 +1373,7 @@ function App() {
     const selected = svbAssignedGuard(localStorage.getItem(KEY.shift));
     if (!selected) return flash("No hay una guardia disponible para realizar el checklist");
     localStorage.setItem("cma_svb_checklist_context_v1", JSON.stringify({unit: displayUnit(assignedUnit), guardCode: selected.code, guardStartedAt: selected.start, guardEndsAt: selected.end, lot: assignedLot, zone: config.zone || unitZone(assignedUnit), checklist: "SVB", svbVariant: config.checklist}));
-    window.location.assign(new URL("./svb-zones.html?from=pwa-v307", window.location.href).href);
+    window.location.assign(new URL("./svb-zones.html?from=pwa-v308", window.location.href).href);
   }
   async function loadSystemStatus() {
     if(!canReadSystemStatus(adminAccess))return;
@@ -1754,7 +1755,7 @@ function App() {
     if (!canManageDevices(adminAccess)) return;
     setDeviceManagerLoading(true);
     try {
-      const {data,error}=await supabase.rpc('list_device_authorization_audit_for_admin');
+      const {data,error}=await fetchNamedDeviceHistory(supabase);
       if(error) throw error;
       setDeviceAudit(Array.isArray(data)?data:[]);
       setDeviceAuditOpen(true);
@@ -3603,7 +3604,7 @@ function App() {
     <div className="app">
       <header className="header">
         <div className="header-copy">
-          <h1>Control de material <span className="app-version">v307</span></h1>
+          <h1>Control de material <span className="app-version">v308</span></h1>
           <small>
             {mode === "admin" ? "Administración" : currentChecklistConfig.service === 'TSNU' ? "Checklist TSNU" : "Registro de consumo"}
           </small>
@@ -4329,7 +4330,7 @@ function App() {
                       <td><strong>{displayUnit(event.unit)}</strong></td>
                       <td>{event.event_type==='manual_revocation'?'REVOCACIÓN MANUAL':event.event_type==='automatic_replacement'?'SUSTITUCIÓN AUTOMÁTICA':'ACTIVACIÓN'}</td>
                       <td>{event.lot}</td>
-                      <td>{event.actor_role}{event.actor_zone?` · ${event.actor_zone}`:''}<small>ID: {event.actor_device}</small></td>
+                      <td>{adminEventActor(event)}<small>{event.actor_profile_key?`Perfil: ${event.actor_profile_key} · `:''}ID: {event.actor_device}</small></td>
                     </tr>)}</tbody>
                   </table>
                 ) : deviceManagerLoading && !authorizedDevices.length ? (
@@ -5456,17 +5457,17 @@ function MobileAppRouter(){
   window.addEventListener('cma-mobile-role-changed',refresh);window.addEventListener('storage',storageChanged);window.addEventListener('hashchange',refresh);
   return()=>{window.removeEventListener('cma-mobile-role-changed',refresh);window.removeEventListener('storage',storageChanged);window.removeEventListener('hashchange',refresh);};
  },[]);
- if(routeMode==='worker'&&(role==='auditor'||setupIntent||unresolved))return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v307" provisional={setupIntent||unresolved}
+ if(routeMode==='worker'&&(role==='auditor'||setupIntent||unresolved))return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v308" provisional={setupIntent||unresolved}
   beforeAuthorize={()=>{const issue=unitProfileTransitionIssue(localStorage);if(issue)throw new Error(issue);}}
   onCancelSetup={state=>{returnFromAuditorSetup(localStorage,state,{provisional:setupIntent,unresolved:!!readMobileProfileTransition(localStorage)});setSetupIntent(false);setUnresolved(false);setRole(localStorage.getItem(AUDITOR_MODE_KEY));}}
   onAuthorized={profile=>{commitVerifiedAuditorRoute(localStorage,profile);setRole('auditor');setSetupIntent(false);setUnresolved(false);}}
   onLeave={()=>{localStorage.removeItem(AUDITOR_MODE_KEY);setSetupIntent(false);setUnresolved(false);setRole(null);}}/></React.Suspense>;
  return <App/>;
 }
-createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v307"/><MobileAppRouter /></>);
+createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v308"/><MobileAppRouter /></>);
 if ("serviceWorker" in navigator)
   addEventListener("load", () =>
-    navigator.serviceWorker.register("./sw.js?v=307", {
+    navigator.serviceWorker.register("./sw.js?v=308", {
       updateViaCache: "none",
     }),
   );

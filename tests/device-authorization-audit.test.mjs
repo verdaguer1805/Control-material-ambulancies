@@ -15,7 +15,7 @@ test('device authorization events are private, server-authored and owner-readabl
 });
 
 test('admin exposes a separate authorization history without mixing active devices',()=>{
- assert.match(source,/list_device_authorization_audit_for_admin/);
+ assert.match(source,/fetchNamedDeviceHistory/);
  assert.match(source,/Historial de autorizaciones/);
  assert.match(source,/Volver a dispositivos/);
 });

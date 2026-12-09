@@ -1,0 +1,42 @@
+Identitat i traçabilitat admin — 9 desembre 2026
+
+SQL aplicat per l'usuari: cinc comprovacions true. UI preparada per a la v308.
+
+Noms: Fran Suarez, Zoraida, SOTS-CAP PICORNELL, Propietario principal,
+Logística i Supervisión + zona. Identificador estable de cada perfil.
+Cap canvi als permisos, sessions, codis o abast per lot/zona.
+Un codi compartit identifica el perfil, no la persona física.
+
+Cobertura dels nous registres:
+- stock_movements: nom, UUID i fotografia del perfil administratiu.
+- device_authorization_audit: fotografia de l'actor administratiu.
+- auditor_access_history: fotografia en revocacions/reactivacions admin.
+- consumption_corrections i tsnu_consumption_corrections: fotografia.
+- warehouse_replenishment_requests: fotografia.
+- admin_configuration_history, privat: mínims/marge de seguretat, catàleg
+  de material, magatzems, assignacions, unitats TSNU, pesos/bases i configuració
+  d'accessos. Guarda camps permesos abans/després, data i actor. Mai secrets.
+
+Els historials existents no es reescriuen ni s'atribueixen a l'usuari actual.
+Activacions amb codi de mòbil i accions sense sessió admin no s'atribueixen
+al propietari encara que hi hagi una antiga sessió oberta al navegador.
+Les consultes i descàrregues no generen aquest registre d'escriptures.
+No s'afegeixen triggers als checklists, esborranys, heartbeats ni al consum
+normal d'unitats. El registre de mínims no observa canvis de quantitat.
+
+Historial de dispositius: nou RPC additiu, mateix control owner/lot que l'antic.
+La nova UI mostra el nom guardat. Versió antiga continua funcionant.
+Capçalera Admin: mostra el display_name validat pel servidor, no el rol genèric.
+El log de configuració és privat (consulta SQL), no crea una pantalla nova.
+
+Validació:
+- Test PostgreSQL local PGlite amb definicions exportades de producció.
+- Tots els perfils actuals + sots-cap futur lot 7; abast intacte.
+- Històrics, sessions i codis conservats; noms immutables després de canvi de perfil.
+- Sessió caducada, actor diferent, activació de mòbil: sense atribució falsa.
+- Rollback transaccional; repetibilitat; prohibició de lectura/escriptura directa.
+- SQL actual protegeix contra definicions de funcions inesperades.
+- Suite completa node --test i compilació Vite superades.
+
+L'usuari ha confirmat els cinc booleans i autoritzat la publicació.
+Després de publicar: tornar a entrar a Admin per refrescar el nom de la sessió.
