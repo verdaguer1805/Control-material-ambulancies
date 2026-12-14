@@ -1,6 +1,15 @@
 import {tsnuAddedUnits} from './tsnu-fleet-additions.mjs';
 export const UNIT_CHECKLIST_KEY = 'cma_unit_checklist_v1';
 export const TSU_CHECKLISTS = ['SVB', 'SVB 4x4', 'Polivalente', 'Logística'];
+// Operational units supplied externally: keep them available for checklists
+// and reports, but never assign them to Falck stock or consumption. All G2/G3
+// units are externally supplied; the set remains for explicit future rules.
+export const NON_STOCK_UNITS = new Set(['G216']);
+export const isNonStockUnit = unit => {
+  const normalized = String(unit || '').trim().toUpperCase();
+  return NON_STOCK_UNITS.has(normalized) || /^G[23]/.test(normalized);
+};
+export const unitUsesWarehouse = unit => !isNonStockUnit(unit);
 // Checklist-only units: deliberately separate from stock/report warehouse mappings.
 export const TSNU_UNITS = {
   'Lot 5 · Girona - Alt Maresme': {

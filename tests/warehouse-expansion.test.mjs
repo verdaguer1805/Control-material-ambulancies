@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { STAGED_WAREHOUSE_DEPLOYMENTS as configs, planOpeningInventory } from '../src/warehouse-expansion.mjs';
 import { DEFAULT_STOCK_LOT, getWarehouseScope } from '../src/warehouse-config.mjs';
 
-test('validated zones have 63 ambulances, 28 subwarehouses and three supervisor assignments', () => {
-  assert.deepEqual(configs.map(c => c.warehouses.reduce((n, w) => n + w.unitCount, 0)), [18, 23, 22]);
-  assert.deepEqual(configs.map(c => c.warehouses.length - 1), [9, 10, 9]);
+test('validated zones count only stock-supplied ambulances and keep three supervisor assignments', () => {
+  assert.deepEqual(configs.map(c => c.warehouses.reduce((n, w) => n + w.unitCount, 0)), [14, 17, 18]);
+  assert.deepEqual(configs.map(c => c.warehouses.length - 1), [9, 9, 9]);
   const assignments = configs.flatMap(c => Object.keys(c.unitAssignments));
-  assert.equal(assignments.length, 66);
-  assert.equal(new Set(assignments).size, 66);
+  assert.equal(assignments.length, 52);
+  assert.equal(new Set(assignments).size, 52);
   for (const c of configs) {
     assert.equal(c.unitAssignments[`Material Supervisor · ${c.zone}`], c.warehouses[0].id);
     assert.equal(getWarehouseScope(DEFAULT_STOCK_LOT, c.zone).central.id, c.warehouses[0].id);

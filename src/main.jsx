@@ -35,7 +35,7 @@ const AuditorManager=React.lazy(()=>import('./AuditorManager.jsx'));
 const UnitOperability=React.lazy(()=>import('./UnitOperability.jsx'));
 const UnitOperabilityReport=React.lazy(()=>import('./UnitOperabilityReport.jsx'));
 import { GUARD_HANDOFF_KEY, restoreGuardRecord, attachRecoveryToPendingRecord, guardSaveRequest, recoveryErrorMessage } from "./guard-recovery-client.mjs";
-import { UNIT_CHECKLIST_KEY, TSU_CHECKLISTS, TSNU_UNITS, validateUnitChecklist, readUnitChecklist, deviceServiceLabel, filterManagedDevices, managedDeviceZone, tsnuWarehouse } from "./unit-checklist-config.mjs";
+import { UNIT_CHECKLIST_KEY, TSU_CHECKLISTS, TSNU_UNITS, unitUsesWarehouse, validateUnitChecklist, readUnitChecklist, deviceServiceLabel, filterManagedDevices, managedDeviceZone, tsnuWarehouse } from "./unit-checklist-config.mjs";
 import { defaultMaterialVisibility, materialVisibilityFromRows, readMaterialVisibility, saveMaterialVisibility } from "./material-visibility.mjs";
 import { readSvbVehicleAssignment, writeSvbVehicleAssignment } from "./svb-vehicle-assignment.mjs";
 import { compareMaterialLabels } from "./material-order.mjs";
@@ -210,7 +210,9 @@ const recordZone = (r) => {
 const displayUnit = (u) =>
   isSupervisorMaterial(u) ? `Material Supervisor · ${supervisorZone(u)}` : u;
 const unitWarehouse = (u) =>
-  isSupervisorMaterial(u)
+  !unitUsesWarehouse(u)
+    ? ""
+    : isSupervisorMaterial(u)
     ? supervisorZone(u)
     : Object.values(SUPERVISIONS).find((units) => Object.hasOwn(units, u))?.[
         u
@@ -1111,6 +1113,7 @@ function App() {
     consumptionOperationRef.current=true;
     try {
     const currentUnit = localStorage.getItem(KEY.unit);
+    if (!unitUsesWarehouse(currentUnit)) return flash('Esta unidad se abastece externamente y no registra consumos.',7000);
     if (readUnitChecklist(localStorage, currentUnit, localStorage.getItem(KEY.lot)).service === 'TSNU') return flash('Las unidades TSNU solo realizan checklist');
     if (!currentUnit)
       return flash("Primero hay que asignar el móvil a una unidad");
@@ -4710,6 +4713,12 @@ function App() {
                 />
               </React.Suspense>
             )}
+            {currentChecklistConfig.service !== 'TSNU' && !unitUsesWarehouse(currentUnit) && (
+              <div className="card" role="status">
+                <strong>Abastecimiento externo</strong>
+                <p>Esta unidad recibe el material por canales externos. No registra consumos ni descuenta material de los almacenes Falck.</p>
+              </div>
+            )}
             {deviceAuth.checked && deviceAuth.enforcement && (
               <div className={`card device-auth-card ${deviceAuth.authorized ? "device-authorized" : "device-demo"}`}>
                 <div>
@@ -4744,6 +4753,7 @@ function App() {
               </div>
             )}
             {currentChecklistConfig.service !== 'TSNU' && <>
+            {unitUsesWarehouse(currentUnit) && <>
             <div className="card">
               <div className="section-title">
                 <div>
@@ -4836,6 +4846,7 @@ function App() {
                   </button>
                 )}
             </div>
+            </>}
             </>}
           </>
         )}
