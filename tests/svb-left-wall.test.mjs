@@ -91,11 +91,11 @@ test("the physical fifth drawer keeps loose material and details the IMA bag",()
   assert.equal(SVB_LEFT_WALL_SECTIONS.some(({id})=>id===6),false);
 });
 
-test("updated left contents exclude shoe covers and cuffs and include three Yankauer",()=>{
-  assert.ok(!SVB_LEFT_WALL_SECTIONS.find(({id})=>id===2).items.some(item=>item.startsWith("Cubrebotas")));
-  assert.ok(!auditItems('SVB').some(item=>item.section.startsWith('Zona izquierda')&&item.label.startsWith('Cubrebotas')));
+test("updated left contents include four shoe covers and four Yankauer",()=>{
+  assert.ok(SVB_LEFT_WALL_SECTIONS.find(({id})=>id===2).items.includes("Cubrebotas · 4 unidades"));
+  assert.ok(auditItems('SVB').some(item=>item.section.startsWith('Zona izquierda')&&item.label.startsWith('Cubrebotas')));
   assert.ok(SVB_LEFT_WALL_SECTIONS.find(({id})=>id===2).items.includes("Gafas de protección · 3 unidades"));
-  assert.ok(SVB_LEFT_WALL_SECTIONS.find(({id})=>id===9).items.includes("Canula Yankauer · 3 unidades"));
+  assert.ok(SVB_LEFT_WALL_SECTIONS.find(({id})=>id===9).items.includes("Canula Yankauer · 4 unidades"));
   assert.ok(!SVB_LEFT_WALL_SECTIONS.find(({id})=>id===8).items.some(item=>item.startsWith("Manguito")));
 });
 

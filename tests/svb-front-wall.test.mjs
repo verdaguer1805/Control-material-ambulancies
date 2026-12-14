@@ -12,8 +12,8 @@ import {SVB_FRONT_WALL_SECTIONS,frontSectionItems,frontSectionStatus,frontRequir
 test("front oxygen quantities and corrected trauma material follow the new configuration",()=>{
   const items=id=>frontSectionItems(SVB_FRONT_WALL_SECTIONS.find(row=>row.id===id));
   assert.ok(!items(1).some(item=>item.includes("PEEP")));
-  assert.ok(items(5).includes("Mascarilla de oxígeno de adulto · 4 unidades"));
-  assert.ok(items(5).includes("Mascarilla de oxígeno de adulto con reservorio · 4 unidades"));
+  assert.ok(items(5).includes("Mascarilla de oxígeno de adulto · 6 unidades"));
+  assert.ok(items(5).includes("Mascarilla de oxígeno de adulto con reservorio · 6 unidades"));
   assert.equal(items(5).length,2);
   assert.ok(items(7).includes("Mascarilla nebulizadora adulta · 1 unidad"));
   assert.ok(items(7).includes("Gafas nasales · 4 unidades"));

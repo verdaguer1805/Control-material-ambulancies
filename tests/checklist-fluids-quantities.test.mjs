@@ -13,13 +13,14 @@ const memory=()=>{const m=new Map();return {m,getItem:k=>m.get(k)??null,setItem:
 const mark=sections=>Object.fromEntries(sections.filter(s=>!s.pendingDefinition).map(s=>[s.id,Object.fromEntries((s.groups?s.groups.flatMap(g=>g.items):s.items).map(i=>[i,'ok']))]));
 const key=(c,z,v='9999')=>`cma_svb_${z}_${z==='right'?'zone':'wall'}_mobile_test_v1:${c.unit}:${c.guardCode}:${v}`;
 
-test('only front drawer 7 changes, drawer 8 and all other sections are identical',()=>{
+test('front drawer 5 receives six adult masks while drawer 7 changes and all other sections stay identical',()=>{
  assert.deepEqual(front,source);
  const seven=front.find(s=>s.id===7).items;
  assert(seven.includes('Kit de vías · 2 unidades'));
  assert(seven.includes('Suero fisiológico 500 ml · 2 unidades'));
  assert.deepEqual(front.find(s=>s.id===8),legacy.find(s=>s.id===8));
- for(const section of front.filter(s=>s.id!==7))assert.deepEqual(section,legacy.find(s=>s.id===section.id));
+ assert.deepEqual(front.find(s=>s.id===5).items,['Mascarilla de oxígeno de adulto · 6 unidades','Mascarilla de oxígeno de adulto con reservorio · 6 unidades']);
+ for(const section of front.filter(s=>![5,7].includes(s.id)))assert.deepEqual(section,legacy.find(s=>s.id===section.id));
  for(const type of ['SVB','SVB 4x4'])assert.deepEqual(auditItems(type).filter(i=>i.id.startsWith('Zona frontal-7-')).map(i=>i.label),seven);
 });
 

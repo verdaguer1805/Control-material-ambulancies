@@ -114,7 +114,7 @@ export const SVB_LEFT_WALL_SECTIONS = [
       "Sonda de aspiración controlada nº 14 · 2 unidades",
       "Sonda de aspiración controlada nº 16 · 2 unidades",
       "Sonda de aspiración controlada nº 18 · 2 unidades",
-      "Cánula Yankauer · 3 unidades",
+      "Cánula Yankauer · 4 unidades",
       "Bolsa de aspirador de un solo uso · 3 unidades",
       "Tubo de silicona para aspirador (1 metro) · 3 unidades"
     ]
@@ -130,20 +130,43 @@ export const SVB_LEFT_WALL_SECTIONS = [
   }
   , { id: 11, title: "Aspirador", items: ["Bolsa de aspirador de un solo uso · 1 unidad","Tubo de silicona para aspirador (1 metro) · 1 unidad","Sonda de aspiración controlada nº 6 · 1 unidad","Sonda de aspiración controlada nº 8 · 1 unidad","Sonda de aspiración controlada nº 10 · 1 unidad","Sonda de aspiración controlada nº 14 · 1 unidad","Sonda de aspiración controlada nº 16 · 1 unidad","Sonda de aspiración controlada nº 18 · 1 unidad","Cánula Yankauer · 1 unidad","Conexión en Y · 1 unidad"] }
 ];
+SVB_LEFT_WALL_SECTIONS.find(section=>section.id===2).items.push("Cubrebotas · 4 unidades");
 SVB_LEFT_WALL_SECTIONS.find(section=>section.id===2).items.push(SVB_KIT_SEALS.epi);
 SVB_LEFT_WALL_SECTIONS.find(section=>section.id===5).items.push(SVB_KIT_SEALS.ima);
 SVB_LEFT_WALL_SECTIONS.find(section=>section.id===7).items.push(SVB_KIT_SEALS.parto);
 SVB_LEFT_WALL_SECTIONS.find(section=>section.id===7).kit = {
   title:"Kit de parto", items:SVB_LEFT_WALL_SECTIONS.find(section=>section.id===7).items.slice(2)
 };
+
+// Version 1 is frozen for drafts opened before the cover-boot/Yankauer update.
+export const SVB_LEFT_WALL_V1 = SVB_LEFT_WALL_SECTIONS.map(section=>({...section,
+  items:section.items.filter(item=>item!=="Cubrebotas · 4 unidades").map(item=>item==="Cánula Yankauer · 4 unidades"?"Cánula Yankauer · 3 unidades":item),
+  ...(section.kit?{kit:{...section.kit,items:section.kit.items.filter(item=>item!=="Cubrebotas · 4 unidades").map(item=>item==="Cánula Yankauer · 4 unidades"?"Cánula Yankauer · 3 unidades":item)}}:{})
+}));
+export const SVB_LEFT_WALL_VERSION = 2;
+export function pinSvbLeftVersion(storage,context,vehicle) {
+  const scope=`${context.unit}:${context.guardCode}:${vehicle}`;
+  const key=`cma_svb_left_version_v1:${context.lot}:${scope}`;
+  const saved=storage.getItem(key);
+  if(saved!==null){if(!['1','2'].includes(saved))throw new Error('Versión lateral no válida. Las respuestas se conservan.');return Number(saved);}
+  const started=['left','front','right','cabin','door'].some(zone=>storage.getItem(`cma_svb_${zone}_${zone==='right'?'zone':'wall'}_mobile_test_v1:${scope}`)!==null)
+    || storage.getItem(`cma_svb_submitted_v1:${scope}`)!==null;
+  const version=started?1:SVB_LEFT_WALL_VERSION;
+  // Reading an already-started checklist is observational; do not add a
+  // migration marker to the device while it is still working offline.
+  if(version===SVB_LEFT_WALL_VERSION)storage.setItem(key,String(version));
+  return version;
+}
 export function sectionStatus(section, answers) {
   const values = section.items.map(item => answers?.[section.id]?.[item]);
   if (!values.every(value => value === "ok" || value === "issue")) return "pending";
   return values.includes("issue") ? "issue" : "ok";
 }
 
-export function leftRequiredSections(sections, answers, confirmed) {
-  return sections.map(section=>preserveConfirmedKitSeals(section,answers,confirmed)).flatMap(section => {
+export function leftRequiredSections(sections, answers, confirmed, version=SVB_LEFT_WALL_VERSION) {
+  const hasCurrentItems=Object.values(answers||{}).some(group=>Object.hasOwn(group||{},'Cubrebotas · 4 unidades')||Object.hasOwn(group||{},'Cánula Yankauer · 4 unidades'));
+  const effective=version===1&&!hasCurrentItems?SVB_LEFT_WALL_V1:sections;
+  return effective.map(section=>preserveConfirmedKitSeals(section,answers,confirmed)).flatMap(section => {
     if(section.id===9 && confirmed && Object.hasOwn(answers?.[9] || {},'Tubo de silicona para aspirador (1 metro) · 1 unidad') && !Object.hasOwn(answers?.[9] || {},'Tubo de silicona para aspirador (1 metro) · 3 unidades'))
       return [{...section,items:section.items.map(item=>item==='Tubo de silicona para aspirador (1 metro) · 3 unidades'?'Tubo de silicona para aspirador (1 metro) · 1 unidad':item)}];
     if(section.id!==11 || !confirmed)return [section];

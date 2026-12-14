@@ -1,4 +1,4 @@
-import {SVB_RIGHT_ZONE_SECTIONS} from './svb-right-zone-data.js?v=308';
+import {SVB_RIGHT_ZONE_SECTIONS} from './svb-right-zone-data.js?v=309';
 
 export const isSvbChecklist = type => type === 'SVB' || type === 'SVB 4x4';
 export const SVB_NORMAL_RIGHT_V1 = [
@@ -14,12 +14,16 @@ export const SVB_NORMAL_RIGHT_V1 = [
 export const SVB_NORMAL_RIGHT_VERSION = 2;
 export const SVB_NORMAL_RIGHT = SVB_NORMAL_RIGHT_V1.map(section=>{
   if(section.id===7)return {...section,items:['Talla verde estéril · 2 unidades','Pinzas estériles · 2 unidades','Tijeras estériles · 2 unidades']};
-  if(section.id===9)return {...section,items:['Bolsa de hielo · 2 unidades','Bolsa de calor · 1 unidad','Inmovilizador de hombro · 1 unidad','Manta térmica · 4 unidades']};
+  if(section.id===9)return {...section,items:['Bolsa de hielo · 4 unidades','Bolsa de calor · 1 unidad','Inmovilizador de hombro · 1 unidad','Manta térmica · 4 unidades']};
   if(section.id===10)return {...section,items:['Apósito 7,2x5 · 4 unidades','Apósito 10x8 · 4 unidades','Apósito 20x8 · 4 unidades','Sutura cutánea de papel 100x6 mm · 5 unidades']};
   return section;
 });
+// SVB 4x4 also receives the new ice-bag quantity. Older open drafts keep 2.
+export const SVB_RIGHT_ZONE_V1 = SVB_RIGHT_ZONE_SECTIONS.map(section =>
+  section.id===10 ? {...section,items:section.items.map(item=>item==='Bolsas de hielo · 4 unidades'?'Bolsas de hielo · 2 unidades':item)} : section
+);
 export const SVB_NORMAL_POSITIONS={1:[6,32],2:[27,28],'2a':[40,49],3:[56,23],4:[61,36],5:[61,44],6:[61,52],7:[59,60.2],8:[59,63.5],9:[61,67.7],10:[61.5,72.3],11:[64,81],12:[88,72]};
-export const svbRightSections = (type,version=SVB_NORMAL_RIGHT_VERSION) => type === 'SVB' ? version===1?SVB_NORMAL_RIGHT_V1:SVB_NORMAL_RIGHT : SVB_RIGHT_ZONE_SECTIONS;
+export const svbRightSections = (type,version=SVB_NORMAL_RIGHT_VERSION) => type === 'SVB' ? version===1?SVB_NORMAL_RIGHT_V1:SVB_NORMAL_RIGHT : version===1?SVB_RIGHT_ZONE_V1:SVB_RIGHT_ZONE_SECTIONS;
 export function requestedSvbTemplate(context,vehicle) {
   if(context.lot==='Lot 5 · Girona - Alt Maresme') {
     if(['5538','5440','5441','5527'].includes(String(vehicle)))return 'SVB 4x4';
@@ -41,7 +45,7 @@ export function pinSvbTemplate(storage,context,vehicle) {
   return type;
 }
 export function pinSvbRightVersion(storage,context,vehicle) {
-  if(pinSvbTemplate(storage,context,vehicle)!=='SVB')return 1;
+  const type=pinSvbTemplate(storage,context,vehicle);
   const scope=`${context.unit}:${context.guardCode}:${vehicle}`;
   const key=`cma_svb_right_version_v1:${context.lot}:${scope}`;
   const saved=storage.getItem(key);

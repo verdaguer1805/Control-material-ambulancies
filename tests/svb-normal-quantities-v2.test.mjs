@@ -12,10 +12,10 @@ import {checklistReferenceSections} from '../src/checklist-reference.mjs';
 const memory=()=>{const m=new Map();return {m,getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}};
 const c={lot:'Lot 5 · Girona - Alt Maresme',zone:'Olot',unit:'G450',guardCode:'261126',svbVariant:'SVB'};
 const mark=sections=>Object.fromEntries(sections.filter(s=>!s.pendingDefinition).map(s=>[s.id,Object.fromEntries((s.groups?s.groups.flatMap(g=>g.items):s.items).map(i=>[i,'ok']))]));
-test('normal drawers change only specified quantities and add one heat bag',()=>{
+test('normal drawers raise ice bags to four while preserving other quantities',()=>{
  const s=svbRightSections('SVB');
  assert.deepEqual(s.find(s=>s.id===7).items,['Talla verde estéril · 2 unidades','Pinzas estériles · 2 unidades','Tijeras estériles · 2 unidades']);
- assert.deepEqual(s.find(s=>s.id===9).items,['Bolsa de hielo · 2 unidades','Bolsa de calor · 1 unidad','Inmovilizador de hombro · 1 unidad','Manta térmica · 4 unidades']);
+ assert.deepEqual(s.find(s=>s.id===9).items,['Bolsa de hielo · 4 unidades','Bolsa de calor · 1 unidad','Inmovilizador de hombro · 1 unidad','Manta térmica · 4 unidades']);
  assert.deepEqual(s.find(s=>s.id===10).items,['Apósito 7,2x5 · 4 unidades','Apósito 10x8 · 4 unidades','Apósito 20x8 · 4 unidades','Sutura cutánea de papel 100x6 mm · 5 unidades']);
  for(const section of s)if(![7,9,10].includes(section.id))assert.deepEqual(section,SVB_NORMAL_RIGHT_V1.find(x=>x.id===section.id));
  assert.deepEqual(svbRightSections('SVB 4x4'),SVB_RIGHT_ZONE_SECTIONS);
