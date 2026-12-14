@@ -14,6 +14,7 @@ import {checklistIssueNotes} from './checklist-observation.mjs';
 import { checklistItems } from './checklist-demo.mjs';
 import { showChecklistSendReminder } from '../public/checklists/checklist-send-reminder.js';
 import {showChecklistPendingDialog,dismissChecklistPendingDialog} from '../public/checklists/checklist-pending.js';
+import {TSNU_FINISH_REMINDER_TEXT,TSNU_FINISH_REMINDER_DURATION_MS} from './tsnu-finish-reminder.mjs';
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 function Modal({ title, children, close, footer }) {
@@ -27,6 +28,7 @@ export default function ChecklistDemo({ unit, lot, zone, warehouse, shift, repor
   const [date, setDate] = useState(today), [phase, setPhase] = useState("open"), [open,setOpen] = useState(false), [report,setReport] = useState(false);
   const [draft,setDraft] = useState(null), [notice,setNotice] = useState(""), [busy,setBusy] = useState(false), [rows,setRows] = useState([]);
   const [activeShift,setActiveShift] = useState(null), [material,setMaterial] = useState({}), [closeOpen,setCloseOpen] = useState(false);
+  const [finishReminderVisible,setFinishReminderVisible] = useState(false);
   const [vehicleType,setVehicleType] = useState("TSU"), [materialSearch,setMaterialSearch]=useState(""), [syncing,setSyncing]=useState(false);
   const [recoveryShiftId,setRecoveryShiftId]=useState(""), [recoveryOpen,setRecoveryOpen]=useState(false), [recoveryPin,setRecoveryPin]=useState("");
   const syncLock=useRef(false), resyncRequested=useRef(false);
@@ -40,6 +42,11 @@ export default function ChecklistDemo({ unit, lot, zone, warehouse, shift, repor
   },[pendingChecklists.length,busy,syncing,unit]);
   const [from,setFrom] = useState(today), [to,setTo] = useState(today), [zoneFilter,setZoneFilter] = useState(""), [warehouseFilter,setWarehouseFilter] = useState(""), [lotFilter,setLotFilter] = useState("");
   useEffect(() => { if(!notice) return; const timer=setTimeout(()=>setNotice(""),4000); return ()=>clearTimeout(timer); },[notice]);
+  useEffect(() => {
+    if(!finishReminderVisible) return;
+    const timer=setTimeout(()=>setFinishReminderVisible(false),TSNU_FINISH_REMINDER_DURATION_MS);
+    return ()=>clearTimeout(timer);
+  },[finishReminderVisible]);
   useEffect(() => {
     if (!open) { completionPrompted.current=false; return; }
     if (!draft || completionPrompted.current || !checklistItems(draft).every(item => draft.answers?.[item]==='ok')) return;
@@ -128,7 +135,7 @@ export default function ChecklistDemo({ unit, lot, zone, warehouse, shift, repor
     setMaterial({}); setNotice("Consumo enviado correctamente (simulación local)");
   }
   async function finishShift() {
-    try { const result=closeDemoShift(activeShift,Object.values(material).some(Number)); if(production){queueTsnuOperation(localStorage,{localId:`finish:${result.sessionId}`,type:'finish',shiftId:result.sessionId,at:result.endedAt,closeSource:'manual'});saveTsnuShift(localStorage,null);}else saveDemo(localStorage,result); setActiveShift(null); setCloseOpen(false); setMaterial({}); if(production){setNotice("Guardia cerrada en este dispositivo. Comprobando el envío...");await syncProduction();setNotice(readTsnuOutbox(localStorage).some(row=>row.shiftId===result.sessionId)?"Guardia cerrada en este dispositivo, pendiente de sincronizar.":"Guardia finalizada y confirmada correctamente.");}else setNotice("Guardia finalizada correctamente"); }
+    try { const result=closeDemoShift(activeShift,Object.values(material).some(Number)); if(production){queueTsnuOperation(localStorage,{localId:`finish:${result.sessionId}`,type:'finish',shiftId:result.sessionId,at:result.endedAt,closeSource:'manual'});saveTsnuShift(localStorage,null);}else saveDemo(localStorage,result); setActiveShift(null); setCloseOpen(false); setMaterial({}); if(daily)setFinishReminderVisible(true); if(production){setNotice("Guardia cerrada en este dispositivo. Comprobando el envío...");await syncProduction();setNotice(readTsnuOutbox(localStorage).some(row=>row.shiftId===result.sessionId)?"Guardia cerrada en este dispositivo, pendiente de sincronizar.":"Guardia finalizada y confirmada correctamente.");}else setNotice("Guardia finalizada correctamente"); }
     catch(e) { setCloseOpen(false); setNotice(e.message); }
   }
   async function recoverTsnuShift() {
@@ -163,6 +170,7 @@ export default function ChecklistDemo({ unit, lot, zone, warehouse, shift, repor
   const checklistQueued = production && activeShift?.completed && readTsnuOutbox(localStorage).some(row=>row.shiftId===activeShift.sessionId && row.type==='checklist');
   const checklistSyncError = production && activeShift && readTsnuOutbox(localStorage).some(row=>row.shiftId===activeShift.sessionId && row.type==='checklist' && row.lastSyncError);
   return <div className="checklist-demo">
+    {daily&&finishReminderVisible&&<div className="tsnu-finish-reminder-floating" role="status" aria-live="polite"><strong>Recordatorio</strong><span>{TSNU_FINISH_REMINDER_TEXT}</span></div>}
     {pendingChecklists.length>0&&<section className="card" role="alert" data-checklist-pending-banner style={{border:'2px solid #b45309',background:'#fff7e6',color:'#713f12'}}><strong>⚠ Checklist pendiente de confirmar ({pendingChecklists.length})</strong><p>{tsnuPendingMessage}</p>{pendingChecklists.map(row=><p key={row.localId}>{row.unit||'Guardia anterior'}{row.startedAt?` · ${new Date(row.startedAt).toLocaleString('es-ES',{timeZone:'Europe/Madrid'})}`:''}</p>)}<button className="secondary full" disabled={syncing} onClick={()=>syncProduction(true)}>{syncing?'Sincronizando...':'Reintentar envío del checklist'}</button></section>}
     {reportsOnly ? <button className="secondary" onClick={showReport}>Checklist · informes de prueba</button> : <div className="card checklist-demo-card">
       {!daily || !activeShift || !activeShift.completed ? <button className="checklist-yellow" onClick={start}>{daily && activeShift ? "Continuar checklist pendiente" : daily ? `Iniciar guardia y realizar checklist${production?'':' · PRUEBA'}` : "Checklist de material · PRUEBA"}</button> : <div className="checklist-active-banner">{checklistQueued ? "Checklist guardado · Pendiente de sincronizar" : "✓ Checklist confirmado · Guardia activa"}</div>}
