@@ -12,7 +12,7 @@ import {readChecklistPending,beginChecklistAttempt,failChecklistAttempt,confirmC
 let submitting = false;
 import {withRequestDeadline,REQUEST_TIMEOUT_MESSAGE} from './request-deadline.js?v=311';
 
-document.querySelector(".head h1 small").textContent="v311";
+document.querySelector(".head h1 small").textContent="v312";
 
 // Retain the existing controls/handlers while making the send action prominent.
 const fixedPanel=document.createElement('section'),scrollPanel=document.createElement('section');

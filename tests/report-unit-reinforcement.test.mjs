@@ -6,11 +6,11 @@ import {LOTS} from '../src/data.js';
 import {reportUnitReinforcement} from '../src/report-unit-reinforcement.mjs';
 import {addChecklistIncidentDetails,checklistReportWidths} from '../src/checklist-report-format.mjs';
 const lot='Lot 5 · Girona - Alt Maresme';
-test('only the two confirmed Figueres indicatives are PIUC, scoped to Lot 5',()=>{
- for(const unit of ['G469','G437']){
-  assert.ok(LOTS[lot].Figueres[unit]);
+test('the eight confirmed PIUC indicatives are report-only and scoped to Lot 5',()=>{
+ const piuc=['G437','G438','G439','G445','G446','G469','G477','G478'];
+ for(const unit of piuc){
   assert.equal(reportUnitReinforcement(lot,'Figueres',unit),'PIUC');
-  for(const zone of ['Girona','Olot','Blanes'])assert.equal(reportUnitReinforcement(lot,zone,unit),'');
+  for(const zone of ['Girona','Olot','Blanes'])assert.equal(reportUnitReinforcement(lot,zone,unit),'PIUC');
   for(const other of ['Lot 7','Lot 10',''])assert.equal(reportUnitReinforcement(other,'Figueres',unit),'');
  }
  assert.equal(reportUnitReinforcement(lot,'Figueres',' g437 '),'PIUC');
