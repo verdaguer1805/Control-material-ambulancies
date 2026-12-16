@@ -14,9 +14,9 @@ export const unitUsesWarehouse = unit => !isNonStockUnit(unit);
 export const TSNU_UNITS = {
   'Lot 5 · Girona - Alt Maresme': {
     Olot: Object.fromEntries([
-      'K1374', 'K1376', 'K1377', 'T1647', 'T1648', 'T1649', 'T1651', 'T1731', 'T1732', 'T1733', 'T1734',
+      'K1374', 'K1376', 'K1377', 'T1647', 'T1648', 'T1649', 'T1650', 'T1651', 'T1652', 'T1731', 'T1732', 'T1733', 'T1734',
       'T1735', 'T1736', 'T1738', 'T1740',
-      'T1743', 'T1744', 'KE1388',
+      'T1744', 'KE1388',
     ].map(unit => [unit, 'TSNU'])),
     Figueres: {...tsnuAddedUnits('Figueres'), K1375:'TSNU', B1103:'TSNU'},
     Girona: tsnuAddedUnits('Girona'),
@@ -24,7 +24,7 @@ export const TSNU_UNITS = {
   },
 };
 // Historical classification only: retired units must not appear in selectors.
-const RETIRED_TSNU_UNITS = {'Lot 5 · Girona - Alt Maresme':{Olot:['T1737','T1739','T1741','T1742']}};
+const RETIRED_TSNU_UNITS = {'Lot 5 · Girona - Alt Maresme':{Olot:['T1737','T1739','T1741','T1742','T1743']}};
 const CAMPDEVANOL_TSNU = new Set(['K1376','K1377','T1731','T1732','T1733','T1734','T1735','T1736']);
 export function tsnuWarehouse(unit, lot, zone) {
   if (!Object.hasOwn(TSNU_UNITS[lot]?.[zone] || {}, unit)) return '';
