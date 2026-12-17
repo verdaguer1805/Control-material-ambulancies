@@ -1,7 +1,7 @@
 import test from 'node:test';
 import {checklistItemDisplayName} from '../public/checklists/checklist-item-display.js';
 import assert from 'node:assert/strict';
-import { canReadChecklistReference, checklistReferenceSections, filterChecklistReference } from '../src/checklist-reference.mjs';
+import { canReadChecklistReference, CHECKLIST_REFERENCE_TYPES, checklistReferenceSections, filterChecklistReference } from '../src/checklist-reference.mjs';
 import { auditItems } from '../src/vehicle-audit.mjs';
 import { SVB_LEFT_WALL_SECTIONS } from '../public/checklists/svb-left-wall-data.js';
 import { SVB_FRONT_WALL_SECTIONS } from '../public/checklists/svb-front-wall-data.js';
@@ -54,4 +54,18 @@ test('TSNU variants reflect their own catalogs and BP is available for reference
     assert.deepEqual(items(type), expected);
     assert.deepEqual(auditItems('TSNU',unit).map(item => item.label), expected);
   }
+});
+test('Admin checklist reference exposes the VIR template and all four sections', () => {
+  assert.ok(CHECKLIST_REFERENCE_TYPES.some(([value]) => value === 'VIR'));
+  const sections = checklistReferenceSections('VIR');
+  assert.deepEqual(sections.map(section => section.title), [
+    'Parte posterior',
+    'Detrás del sillón asistencial',
+    'Parte asistencial',
+    'Cabina de conducción',
+  ]);
+  const items = sections.flatMap(section => section.groups.flatMap(group => group.items));
+  assert.equal(items.length, 27);
+  assert.ok(items.includes('Nevera · Funciona / No funciona'));
+  assert.ok(items.includes('Linterna + cono'));
 });

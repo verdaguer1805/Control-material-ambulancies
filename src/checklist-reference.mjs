@@ -10,13 +10,14 @@ import {BP_ZONES} from './bp-operational.mjs';
 import {SL_DRAFT_SECTIONS,slDraftItemLabel} from './sl-checklist-draft.mjs';
 import {b1103RevisedGroups} from './b1103-revised.mjs';
 import {isSvbChecklist,svbRightSections} from '../public/checklists/svb-template.js';
+import {VIR_SECTIONS} from './vir-checklist.mjs';
 
 export const canReadChecklistReference = access => ['owner', 'supervisor', 'logistics'].includes(access?.role);
 export const CHECKLIST_REFERENCE_TYPES = [
   ['SVB', 'SVB'], ['SVB 4x4','SVB 4x4'], ['T', 'TSNU · Tango (T)'], ['K', 'TSNU · Kilo (K)'], ['KE', 'TSNU · Kilo Eco (KE)'],
   ['KB', 'TSNU · KB'], ['VL', 'TSNU · VL'],
   ['B1103','TSNU · B1103 · Checklist provisional'],
-  ['BP', 'BP · Polivalente'], ['Logística', 'Logística'],
+  ['BP', 'BP · Polivalente'], ['Logística', 'Logística'], ['VIR', 'VIR · Vehículo de intervención rápida'],
 ];
 const svbAreas = [
   ['Zona izquierda', SVB_LEFT_WALL_SECTIONS], ['Zona frontal', SVB_FRONT_WALL_SECTIONS],
@@ -29,6 +30,15 @@ function rawChecklistReferenceSections(type) {
     key:section.id,area:zone.title,title:section.title,
     groups:[{title:'',items:section.items.map(bpItemLabel)}],
   })));
+  if(type==='VIR')return VIR_SECTIONS.map(section=>({
+    key:`VIR:${section.id}`,
+    area:'',
+    title:section.title,
+    groups:section.points.map(point=>({
+      title:`Punto ${point.number}`,
+      items:point.materials.map(item=>item.choices?.length ? `${item.label} · ${item.choices.join(' / ')}` : item.label),
+    })),
+  }));
   if (isSvbChecklist(type)) return svbAreas.map(([area,sections])=>[area,area==='Zona derecha'?svbRightSections(type):sections]).flatMap(([area, sections]) =>
     sections.filter(section => !section.pendingDefinition).map(section => ({
       key: `${area}:${section.id}`, area,
