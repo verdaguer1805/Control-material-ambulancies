@@ -23,12 +23,21 @@ begin
       raise exception 'VIR_AUDIT_FUNCTION_NOT_FOUND: %',signature;
     end;
     if position('''VIR''' in definition)=0 then
-      changed:=regexp_replace(
+      -- El servidor pot haver estat actualitzat per les migracions SVB/SL.
+      -- Fem servir substitucions literals per evitar problemes d'escapament
+      -- quan el SQL es copia a l'editor de Supabase.
+      changed:=replace(
         definition,
-        'p_type not in \(([^)]*)\)',
-        'p_type not in (\1,''VIR'')',
-        'n'
+        'p_type not in (''TSNU'',''SVB'',''SVB 4x4'',''Polivalente'',''Logística'')',
+        'p_type not in (''TSNU'',''SVB'',''SVB 4x4'',''Polivalente'',''Logística'',''VIR'')'
       );
+      if changed=definition then
+        changed:=replace(
+          definition,
+          'p_type not in (''TSNU'',''SVB'')',
+          'p_type not in (''TSNU'',''SVB'',''VIR'')'
+        );
+      end if;
       if changed=definition or position('''VIR''' in changed)=0 then
         raise exception 'VIR_AUDIT_DEFINITION_REVIEW_REQUIRED: %',signature;
       end if;
