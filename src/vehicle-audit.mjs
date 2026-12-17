@@ -8,11 +8,12 @@ import { SVB_CABIN_ITEMS } from './svb-cabin-data.mjs';
 import { SVB_DOOR_SECTIONS } from './svb-door-data.mjs';
 import {BP_ITEMS} from './bp-operational.mjs';
 import {SL_ITEMS} from './sl-checklist.mjs';
+import {VIR_SECTIONS} from './vir-checklist.mjs';
 import {isSvbChecklist,svbRightSections} from '../public/checklists/svb-template.js';
 
 import {isSvbKitSeal} from '../public/checklists/svb-kit-seals.js';
 
-export const AUDIT_TYPES = ['TSNU', 'SVB', 'SVB 4x4', 'Polivalente', 'Logística'];
+export const AUDIT_TYPES = ['TSNU', 'SVB', 'SVB 4x4', 'Polivalente', 'Logística', 'VIR'];
 export const AUDIT_STORAGE_KEY = 'cma_supervisor_vehicle_audits_v1';
 export const normalizeAuditVehicle = value => String(value || '').trim().toUpperCase();
 export const validAuditVehicle = value => /^[A-Z0-9][A-Z0-9-]{2,19}$/.test(normalizeAuditVehicle(value));
@@ -26,6 +27,7 @@ export const isAuditSupervisor = value => /^Material supervisor\s*·\s*\S/i.test
 export function auditGroups(type, vehicle='') {
   if(type==='Logística')return [...new Set(SL_ITEMS.map(i=>i.section))].map(title=>({id:SL_ITEMS.find(i=>i.section===title).id.split(':')[0],title,items:SL_ITEMS.filter(i=>i.section===title).map(i=>i.label)}));
   if(type==='Polivalente')return [...new Set(BP_ITEMS.map(i=>i.section))].map((title,index)=>({id:`bp-${index}`,title,items:BP_ITEMS.filter(i=>i.section===title).map(i=>i.label)}));
+  if(type==='VIR')return VIR_SECTIONS.map(section=>({id:section.id,title:section.title,items:section.points.flatMap(point=>point.materials.map(item=>item.label))}));
   if (type === 'TSNU') return tsnuChecklistGroups(vehicle,B1103_CURRENT_VERSION).map(([title, items], index) => ({id:`tsnu-${index}`, title, items:items.map(tsnuChecklistItemLabel)}));
   if (!isSvbChecklist(type)) return [];
   const groups = [];
@@ -41,6 +43,7 @@ export function auditGroups(type, vehicle='') {
 export function auditItems(type, vehicle='') {
   if(type==='Logística')return SL_ITEMS.map(i=>({...i}));
   if(type==='Polivalente')return BP_ITEMS.map(i=>({...i}));
+  if(type==='VIR')return auditGroups(type,vehicle).flatMap(group=>group.items.map((label,index)=>({id:`${group.id}:${index}`,label,section:group.title})));
   return auditGroups(type,vehicle).flatMap(group => group.items.map((label, index) => ({id:`${group.id}:${index}`, label, section:group.title})));
 }
 export function auditComplete(draft) {
@@ -48,7 +51,7 @@ export function auditComplete(draft) {
   return validAuditVehicle(draft?.vehicle) && AUDIT_TYPES.includes(draft?.type) && items.length > 0 && items.every(item => ['ok','issue'].includes(draft.answers?.[item.id]));
 }
 export function refreshPendingAudit(draft) {
-  if (draft.confirmedAt || draft.type==='Polivalente' || draft.type==='Logística' || isSvbChecklist(draft.type) || (draft.type==='TSNU' && isB1103Checklist(draft.vehicle))) return draft;
+  if (draft.confirmedAt || draft.type==='Polivalente' || draft.type==='Logística' || draft.type==='VIR' || isSvbChecklist(draft.type) || (draft.type==='TSNU' && isB1103Checklist(draft.vehicle))) return draft;
   const catalog=auditItems(draft.type,draft.vehicle),answers={},notes={};
   for(const item of catalog){
     const previous=draft.catalog.find(old=>(draft.type==='Polivalente'?old.id===item.id:old.section===item.section) && old.label===item.label);

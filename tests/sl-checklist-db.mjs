@@ -35,6 +35,7 @@ try{
  await db.exec(sql('admin-reports-viewer-bp-v1.sql'));
  await db.exec(`insert into auditor_devices(user_id,full_name,lot,zone,warehouse_id,authorized_role) values('${id(6)}','Auditor Local','Lot 5','Figueres','w','owner');`);
  const migration=sql('sl-checklist-v1.sql');
+ const virAuditMigration=sql('vir-auditor-v1.sql');
  // Start an old SVB audit before the migration; preserve every answer and note.
  await actor(6);const oldCatalog=[{id:'old',label:'Anterior',section:'Zona'}];
  await scalar('select begin_mobile_auditor_audit($1,1,$2,$3,$4)',[id(99),'5439','SVB',JSON.stringify(oldCatalog)]);
@@ -42,6 +43,7 @@ try{
  const before=await scalar('select to_jsonb(d) from auditor_audit_drafts d where id=$1',[id(99)]);
  const bpBefore=await scalar("select pg_get_functiondef('public.submit_bp_checklist(text,text,timestamptz,jsonb)'::regprocedure)");
  await db.exec(migration);await db.exec(migration);
+ await db.exec(virAuditMigration);await db.exec(virAuditMigration);
  assert.deepEqual(await scalar('select to_jsonb(d) from auditor_audit_drafts d where id=$1',[id(99)]),before);
  assert.equal(await scalar("select pg_get_functiondef('public.submit_bp_checklist(text,text,timestamptz,jsonb)'::regprocedure)"),bpBefore);
  const guard=await scalar(`select jsonb_build_object('code',to_char(t,'DDMMYY'),'start',t at time zone 'Europe/Madrid') from
@@ -76,6 +78,11 @@ try{
  await scalar('select save_mobile_auditor_draft($1,1,1,$2,$3)',[id(200),JSON.stringify({[SL_ITEMS[0].id]:'issue'}),JSON.stringify({[SL_ITEMS[0].id]:'Falta 1'})]);
  const submitAudit=()=>scalar('select submit_mobile_auditor_audit($1,1,$2,$3,$4)',[id(200),'9999','Logística',JSON.stringify(items)]);
  assert.equal((await submitAudit()).checklist_type,'Logística');await submitAudit();
+ const virCatalog=[{id:'vir:0',label:'Nevera',section:'Parte asistencial'}],virId=id(202),virItems=[{...virCatalog[0],status:'ok',note:''}];
+ await scalar('select begin_mobile_auditor_audit($1,1,$2,$3,$4)',[virId,'5305','VIR',JSON.stringify(virCatalog)]);
+ await scalar('select save_mobile_auditor_draft($1,1,1,$2,$3)',[virId,JSON.stringify({'vir:0':'ok'}),JSON.stringify({})]);
+ const submitVirAudit=()=>scalar('select submit_mobile_auditor_audit($1,1,$2,$3,$4)',[virId,'5305','VIR',JSON.stringify(virItems)]);
+ assert.equal((await submitVirAudit()).checklist_type,'VIR');await submitVirAudit();
  assert.equal(await scalar('select count(*)::int from supervisor_vehicle_audits where id=$1',[id(200)]),1);
  // Original pending SVB audit still completes after the type extension.
  const oldItems=[{...oldCatalog[0],status:'issue',note:'Nota anterior'}];
@@ -83,5 +90,5 @@ try{
  await actor(3);assert.equal((await scalar('select submit_vehicle_audit($1,$2,$3,$4)',[id(201),'9999','Logística',JSON.stringify(items)])).checklist_type,'Logística');
  assert.equal(await scalar('select quantity from warehouse_inventory'),100);assert.equal(await scalar('select count(*)::int from stock_movements'),0);
  assert.equal(await scalar("select has_table_privilege('authenticated','public.sl_checklist_submissions','select')"),false);
- console.log('PASS SL: real SQL migration twice; catalogue/50-char validation; stable retry; expiry; device permissions; report scopes; unit/supervisor/auditor; old audit preserved; no stock changes.');
+ console.log('PASS SL/VIR: real SQL migrations twice; catalogue/50-char validation; stable retry; expiry; device permissions; report scopes; unit/supervisor/auditor; VIR auditor; old audit preserved; no stock changes.');
 }finally{await db.close();}

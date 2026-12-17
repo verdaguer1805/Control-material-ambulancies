@@ -26,6 +26,9 @@ test('audits use production catalogs including nested bags and cabin; pending ty
  for(const section of SVB_FRONT_WALL_SECTIONS.filter(s=>!s.pendingDefinition))for(const item of frontSectionItems(section))assert.ok(svb.some(x=>x.label===item));
  assert.ok(auditGroups('SVB').some(x=>x.title==='Cabina de conducción'));
  assert.equal(auditItems('Polivalente').length,281);assert.equal(auditItems('Logística').length,92);
+ const vir=auditItems('VIR');assert.equal(vir.length,27);assert.equal(new Set(vir.map(x=>x.id)).size,vir.length);
+ assert.deepEqual(auditGroups('VIR').map(group=>group.title),['Parte posterior','Detrás del sillón asistencial','Parte asistencial','Cabina de conducción']);
+ assert.ok(vir.some(item=>item.label==='Nevera'&&item.section==='Parte asistencial'));
 });
 test('existing audit catalogs remain frozen, including older missing compartments',()=>{
  const catalog=auditItems('SVB').filter(item=>!item.id.startsWith('Zona izquierda-11-'));
@@ -70,4 +73,10 @@ test('server controls supervisor identity and scope, records exact receipt, and 
  assert.match(sql,/d\.user_id=auth\.uid\(\) and d\.active/);assert.match(sql,/SUPERVISOR_NOT_AUTHORIZED/);assert.match(sql,/w\.lot=v_device\.lot and w\.zone=v_zone/);assert.match(sql,/clock_timestamp\(\)/);assert.match(sql,/AUDIT_ALREADY_CONFIRMED/);assert.match(sql,/ADMIN_ZONE_ACCESS_DENIED/);
  assert.doesNotMatch(sql,/(insert into|update|delete from) public\.(incidents|svb_checklist_submissions|tsnu_shift_sessions|stock)/i);
  const main=fs.readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');assert.match(main,/isSupervisorMaterial\(currentUnit\) && \(/);assert.match(main,/<VehicleAudit/);
+});
+
+test('VIR is available to named and supervisor audits without changing operational flows',()=>{
+ const sql=fs.readFileSync(new URL('../sql/vir-auditor-v1.sql',import.meta.url),'utf8');
+ assert.match(sql,/submit_vehicle_audit/);assert.match(sql,/begin_mobile_auditor_audit/);assert.match(sql,/VIR_AUDIT_CONSTRAINT_REVIEW_REQUIRED/);
+ assert.match(sql,/no reescribe auditorías/i);
 });
