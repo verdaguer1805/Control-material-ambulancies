@@ -31,7 +31,7 @@ export function withMissingChecklists(records,units,from,to,now=new Date()) {
       if(typeof entry==='object' && entry.first_date && date<entry.first_date) continue;
       const key=`${unit}:${date}`;
       if(!present.has(key)) {
-        result.push({unit,report_date:date,submitted_at:null,answers:{}});
+        result.push({unit,report_date:date,submitted_at:null,answers:{},...(typeof entry==='object'&&entry.checklist_type?{checklist_type:entry.checklist_type}: {})});
         present.add(key);
       }
     }
@@ -86,11 +86,16 @@ export function checklistReportWidths(rows) {
 }
 
 export const INCIDENT_DETAIL_SHEET = 'Incidencias SVB';
-export const checklistReportZoneNames = {left:'Zona izquierda',front:'Zona frontal',right:'Zona derecha',cabin:'Cabina de conducción',door:'Puerta corredera izquierda','rear-left':'Puerta trasera izquierda','rear-right':'Puerta trasera derecha','sliding-left':'Puerta corredera izquierda','under-vacuum':'Debajo del colchón de vacío'};
+export const checklistReportZoneNames = {left:'Zona izquierda',front:'Zona frontal',right:'Zona derecha',cabin:'Cabina de conducción',vir:'VIR',door:'Puerta corredera izquierda','rear-left':'Puerta trasera izquierda','rear-right':'Puerta trasera derecha','sliding-left':'Puerta corredera izquierda','under-vacuum':'Debajo del colchón de vacío'};
 const zoneNames = checklistReportZoneNames;
 
 export function checklistReportZoneState(checklist,zone,bp){
   if(checklist.checklist_type==='SL · Logística'||/^SL\d+$/i.test(checklist.unit||''))return '—';
+  if(checklist.checklist_type==='VIR') {
+    if(zone!=='vir') return '—';
+    const values=Object.values(checklist.answers?.vir||{}).flatMap(items=>Object.values(items||{}));
+    return !checklist.submitted_at?'Sin revisar':values.includes('issue')?'Con incidencia':values.length?'Correcta':'Sin revisar';
+  }
   // Share the displayed door column without changing stored answer keys.
   if(zone==='door'&&bp)zone='sliding-left';
   if((bp&&zone==='right')||(!bp&&['rear-left','rear-right','sliding-left','under-vacuum'].includes(zone)))return '—';

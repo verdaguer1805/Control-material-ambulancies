@@ -12,10 +12,10 @@ const bpKey=(value=bpScope,vehicle='5132')=>'cma_bp_review_v1:'+JSON.stringify([
 function pending(store,value=scope,overrides={}){const row={...value,vehicle:'5439',attemptId:'attempt-1',reason:'connection',...overrides};store.setItem('cma_checklist_pending_v1:'+JSON.stringify(['lot','zone','unit','type','guardCode','vehicle'].map(field=>row[field])),JSON.stringify(row));return row;}
 function svbLegacy(store,value=scope){store.setItem('cma_svb_checklist_context_v1',JSON.stringify({...value,checklist:'SVB'}));store.setItem(`cma_svb_submitted_v1:${value.unit}:${value.guardCode}:5439`,now);}
 
-test('Madrid 11:00 threshold is inclusive for SVB, 4x4 and BP',()=>{
+test('Madrid 11:00 threshold is inclusive for SVB, 4x4, VIR and BP',()=>{
  assert.equal(dailyReminderScope(config,new Date('2026-11-29T09:59:59Z')),null);
  assert.equal(scope.guardCode,'291126');assert.equal(scope.guardStartedAt,'2026-11-29T06:00:00.000Z');
- for(const [checklist,type] of [['SVB','SVB'],['SVB 4x4','SVB'],['Polivalente','BP'],['BP','BP']])assert.equal(dailyReminderScope({...config,checklist},new Date(now)).type,type);
+ for(const [checklist,type] of [['SVB','SVB'],['SVB 4x4','SVB'],['VIR','VIR'],['Polivalente','BP'],['BP','BP']])assert.equal(dailyReminderScope({...config,checklist},new Date(now)).type,type);
 });
 test('Madrid summer, winter and DST boundary days use local 11:00',()=>{
  for(const [day,utcHour] of [['2026-03-28',10],['2026-03-29',9],['2026-10-24',9],['2026-10-25',10]]){

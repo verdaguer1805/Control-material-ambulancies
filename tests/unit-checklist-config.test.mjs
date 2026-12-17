@@ -10,11 +10,16 @@ test('only the three approved legacy mobiles default to SVB without writing sett
  }
  assert.equal(readUnitChecklist(storage,'G451',lot).checklist,'');
  assert.equal(readUnitChecklist(storage,'G453','Lot 7').checklist,'');
+ const savedVir={unit:'G300',lot,zone:'Girona',service:'TSU',checklist:'SVB',shift:'07:00'};
+ assert.equal(readUnitChecklist({getItem:()=>JSON.stringify(savedVir)},'G300',lot).checklist,'VIR');
  const explicit={...base,lot,checklist:'Polivalente'};
  assert.equal(readUnitChecklist({getItem:()=>JSON.stringify(explicit)},'G453',lot).checklist,'Polivalente');
 });
 test('new TSU requires an approved checklist, matching unit and valid shift',()=>{
- for (const checklist of TSU_CHECKLISTS) assert.equal(validateUnitChecklist({...base,checklist},{G453:'Camprodon'}).checklist,checklist);
+ for (const checklist of TSU_CHECKLISTS.filter(value=>value!=='VIR')) assert.equal(validateUnitChecklist({...base,checklist},{G453:'Camprodon'}).checklist,checklist);
+ assert.equal(validateUnitChecklist({...base,unit:'G300',checklist:'VIR'},{G300:'Girona'}).checklist,'VIR');
+ assert.throws(()=>validateUnitChecklist({...base,unit:'G453',checklist:'VIR'},{G453:'Camprodon'}),/solo está disponible/);
+ assert.throws(()=>validateUnitChecklist({...base,unit:'G300',checklist:'SVB'},{G300:'Girona'}),/deben usar/);
  for (const change of [{service:''},{checklist:''},{shift:''},{unit:'wrong'}]) assert.throws(()=>validateUnitChecklist({...base,...change},{G453:'Camprodon'}));
 });
 test('legacy assignments are read as TSU without modifying storage',()=>{

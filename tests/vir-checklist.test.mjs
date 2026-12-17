@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {VIR_CHECKLIST_VERSION,VIR_ITEMS,VIR_SECTIONS,createVirDraft,setVirItem,validateVirDraft,preserveVirDraft} from '../src/vir-checklist.mjs';
+import {combinedTsuChecklists} from '../src/tsu-checklist-report.mjs';
+import {checklistReportZoneState,checklistIncidentDetails} from '../src/checklist-report-format.mjs';
+
+test('VIR catalogue keeps the three photos, cabina without photo, and independent materials',()=>{
+ assert.equal(VIR_CHECKLIST_VERSION,'VIR-v1');assert.equal(VIR_ITEMS.length,27);
+ assert.equal(VIR_SECTIONS.filter(section=>section.image).length,3);assert.equal(VIR_SECTIONS.find(section=>section.id==='cabina-conduccion').image,null);
+ assert.ok(VIR_ITEMS.some(item=>item.label==='Linterna + cono'));assert.equal(VIR_ITEMS.filter(item=>item.label==='Cargadores').length,1);
+ assert.ok(VIR_ITEMS.some(item=>item.label==='Cargadores · 2 unidades'));
+});
+
+test('VIR drafts preserve earlier answers and cap notes without accepting grey items',()=>{
+ const draft=createVirDraft({unit:'G305',lot:'Lot 5 · Girona - Alt Maresme',zone:'Olot'});
+ const marked=setVirItem(draft,VIR_ITEMS[0].id,'issue','x'.repeat(80));
+ assert.equal(marked.notes[VIR_ITEMS[0].id].length,50);assert.equal(validateVirDraft(marked).valid,false);
+ const completed=VIR_ITEMS.reduce((value,item)=>setVirItem(value,item.id,'ok'),marked);
+ assert.equal(validateVirDraft(completed).valid,true);
+ const restored=preserveVirDraft({...completed,answers:{[VIR_ITEMS[0].id]:'issue'},notes:{[VIR_ITEMS[0].id]:'Falta'}},{unit:'G305',lot:'Lot 5 · Girona - Alt Maresme',zone:'Olot'});
+ assert.equal(restored.answers[VIR_ITEMS[0].id],'issue');assert.equal(restored.notes[VIR_ITEMS[0].id],'Falta');
+});
+
+test('VIR submissions join the TSU report, show one VIR state and retain incident notes',()=>{
+ const vir={unit:'G305',lot:'Lot 5 · Girona - Alt Maresme',zone:'Olot',vehicle_label:'5305',guard_started_at:'2026-12-17T06:00:00Z',submitted_at:'2026-12-17T08:00:00Z',answers:{vir:{'Parte posterior':{'Maleta IMA':'issue'}}},notes:{vir:{'Parte posterior':{'Maleta IMA':'Falta'}}}};
+ const rows=combinedTsuChecklists([],[],[{unit:'G305',first_date:'2026-12-17'}],'2026-12-17','2026-12-17',[],[vir]);
+ assert.equal(rows[0].checklist_type,'VIR');assert.equal(checklistReportZoneState(rows[0],'vir',false),'Con incidencia');assert.equal(checklistReportZoneState(rows[0],'left',false),'—');
+ const details=checklistIncidentDetails(rows);
+ assert.equal(details[0].material,'Maleta IMA');assert.match(details[0].note,/Falta/);
+});
+
+test('VIR SQL is additive, server-authorized, idempotent and report-scoped',()=>{
+ const sql=readFileSync(new URL('../sql/vir-checklist-v1.sql',import.meta.url),'utf8');
+ assert.match(sql,/create table if not exists public\.vir_checklist_submissions/);assert.match(sql,/for share of a/);assert.match(sql,/pg_advisory_xact_lock/);assert.match(sql,/VIR_SUBMISSION_CONFLICT/);assert.match(sql,/admin_can_read_reports_zone/);assert.match(sql,/Linterna \+ cono/);
+ assert.doesNotMatch(sql,/(?:update|delete from|insert into|truncate)\s+public\.(?:warehouse_inventory|svb_checklist_submissions|bp_checklist_submissions|tsnu_shift_sessions)/i);
+});

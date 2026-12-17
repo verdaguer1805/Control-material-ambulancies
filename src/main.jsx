@@ -52,6 +52,7 @@ const ChecklistDemo = React.lazy(() => import("./ChecklistDemo.jsx"));
 const ChecklistReference = React.lazy(() => import("./ChecklistReference.jsx"));
 const BpUnitChecklist = React.lazy(() => import('./BpUnitChecklist.jsx'));
 const SlUnitChecklist = React.lazy(() => import('./SlUnitChecklist.jsx'));
+const VirUnitChecklist = React.lazy(() => import('./VirUnitChecklist.jsx'));
 import { tsnuReportedItemLabel } from './tsnu-checklist-catalog.mjs';
 const VehicleAudit = React.lazy(() => import("./VehicleAudit.jsx"));
 import { createRoot } from "react-dom/client";
@@ -1376,7 +1377,7 @@ function App() {
     const selected = svbAssignedGuard(localStorage.getItem(KEY.shift));
     if (!selected) return flash("No hay una guardia disponible para realizar el checklist");
     localStorage.setItem("cma_svb_checklist_context_v1", JSON.stringify({unit: displayUnit(assignedUnit), guardCode: selected.code, guardStartedAt: selected.start, guardEndsAt: selected.end, lot: assignedLot, zone: config.zone || unitZone(assignedUnit), checklist: "SVB", svbVariant: config.checklist}));
-    window.location.assign(new URL("./svb-zones.html?from=pwa-v313", window.location.href).href);
+    window.location.assign(new URL("./svb-zones.html?from=pwa-v314", window.location.href).href);
   }
   async function loadSystemStatus() {
     if(!canReadSystemStatus(adminAccess))return;
@@ -1439,7 +1440,7 @@ function App() {
   }
   const mapAdminRecords = mapReportRecords;
   async function loadSelectedAdminRecords() {
-    const [reportResult, tsnuResult, auditResult, auditorConsumption, bpResult,slResult] = await Promise.all([
+      const [reportResult, tsnuResult, auditResult, auditorConsumption, bpResult,slResult,virResult] = await Promise.all([
         supabase.rpc("get_admin_report_data", {
           p_lot: exportLot,
           p_zone: exportZone,
@@ -1460,12 +1461,14 @@ function App() {
         }),
         supabase.rpc('get_bp_checklists_report',{p_lot:exportLot,p_zone:exportZone,p_from:exportFrom,p_to:exportTo}),
         supabase.rpc('get_sl_checklists_report',{p_lot:exportLot,p_zone:exportZone,p_from:exportFrom,p_to:exportTo}),
+        supabase.rpc('get_vir_checklists_report',{p_lot:exportLot,p_zone:exportZone,p_from:exportFrom,p_to:exportTo}),
       ]);
     if (reportResult.error) throw reportResult.error;
     if (tsnuResult.error) throw tsnuResult.error;
     if (auditResult.error) throw auditResult.error;
     if (bpResult.error) throw bpResult.error;
     if (slResult.error) throw slResult.error;
+    if (virResult.error && !['PGRST202','42883'].includes(virResult.error.code)) throw virResult.error;
     if(auditorConsumption.error && !['PGRST202','42883'].includes(auditorConsumption.error.code))throw auditorConsumption.error;
     const reportData = reportResult.data || {},
       incidents = Array.isArray(reportData.incidents) ? reportData.incidents : [],
@@ -1477,6 +1480,7 @@ function App() {
       svbRoster: Array.isArray(reportData.svb_roster) ? reportData.svb_roster : null,
       bpChecklists: Array.isArray(bpResult.data) ? bpResult.data : [],
       slChecklists: Array.isArray(slResult.data) ? slResult.data : [],
+      virChecklists: Array.isArray(virResult.data) ? virResult.data : [],
       vehicleAudits: Array.isArray(auditResult.data) ? auditResult.data : [],
       tsnu: {...(tsnuResult.data || { shifts: [], withdrawals: [] }),roster:reportData.tsnu_roster || []},
     },exportLot,exportZone);
@@ -1578,7 +1582,7 @@ function App() {
       const selected = await loadSelectedAdminRecords();
       setAdminRecords([]);
       setAdminLoaded(false);
-      if (type === "excel") await exportExcel(selected.records, selected.submissions, selected.tsnu, selected.svbChecklists, selected.vehicleAudits, selected.svbRoster, selected.bpChecklists,selected.slChecklists);
+      if (type === "excel") await exportExcel(selected.records, selected.submissions, selected.tsnu, selected.svbChecklists, selected.vehicleAudits, selected.svbRoster, selected.bpChecklists,selected.slChecklists,selected.virChecklists);
       else exportPdf(selected.records, selected.submissions, selected.tsnu);
     } catch (error) {
       flash("No se pueden cargar los datos seleccionados");
@@ -2571,7 +2575,7 @@ function App() {
     doc.save(`lista_reposicion_${new Date().toISOString().slice(0, 10)}.pdf`);
     flash("Lista de reposición exportada en PDF");
   }
-  async function exportExcel(source = adminRecords, submissions = [], tsnuData = {}, svbChecklists = [], vehicleAudits = [], svbRoster = null, bpChecklists = [],slChecklists=[]) {
+  async function exportExcel(source = adminRecords, submissions = [], tsnuData = {}, svbChecklists = [], vehicleAudits = [], svbRoster = null, bpChecklists = [],slChecklists=[],virChecklists=[]) {
     if (!exportZone) return flash("Selecciona una supervisión");
     if (!exportFrom || !exportTo)
       return flash("Selecciona la fecha inicial y final");
@@ -2760,7 +2764,7 @@ function App() {
           "Guardia finalizada": shift.ended_at ? shift.close_source === "automatic" ? "Sí · Automática" : "Sí · Manual" : "No",
         };
       }),
-      checklistTsuRecords = combinedTsuChecklists(svbChecklists,bpChecklists,svbRoster,exportFrom,exportTo,slChecklists),
+      checklistTsuRecords = combinedTsuChecklists(svbChecklists,bpChecklists,svbRoster,exportFrom,exportTo,slChecklists,virChecklists),
       checklistTsuRows = checklistTsuRecords.map((checklist) => {
         const answers = checklist.answers || {},
           zoneNames = checklistReportZoneNames,
@@ -2788,6 +2792,7 @@ function App() {
           "Zona frontal": zoneState("front"),
           "Zona derecha": zoneState("right"),
           "Cabina de conducción": zoneState("cabin"),
+          VIR: zoneState("vir"),
           "Puerta corredera izquierda": zoneState("door"),
           "Puerta trasera izquierda": zoneState("rear-left"),
           "Puerta trasera derecha": zoneState("rear-right"),
@@ -3607,7 +3612,7 @@ function App() {
     <div className="app">
       <header className="header">
         <div className="header-copy">
-          <h1>Control de material <span className="app-version">v313</span></h1>
+          <h1>Control de material <span className="app-version">v314</span></h1>
           <small>
             {mode === "admin" ? "Administración" : currentChecklistConfig.service === 'TSNU' ? "Checklist TSNU" : "Registro de consumo"}
           </small>
@@ -4688,7 +4693,10 @@ function App() {
             {!isSupervisorMaterial(currentUnit) && currentChecklistConfig.service !== 'TSNU' && currentChecklistConfig.checklist === 'Logística' && (
               <React.Suspense fallback={<div className="card">Cargando checklist SL…</div>}><SlUnitChecklist key={`${lot}:${currentUnit}`} unit={displayUnit(currentUnit)} lot={localStorage.getItem(KEY.lot)||lot} zone={currentChecklistConfig.zone||unitZone(currentUnit)} shift={localStorage.getItem(KEY.shift)} authorized={deviceAuth.checked&&deviceAuth.authorized}/></React.Suspense>
             )}
-            {!isSupervisorMaterial(currentUnit) && currentChecklistConfig.service !== 'TSNU' && !['Polivalente','Logística'].includes(currentChecklistConfig.checklist) && (
+            {!isSupervisorMaterial(currentUnit) && currentChecklistConfig.service !== 'TSNU' && currentChecklistConfig.checklist === 'VIR' && (
+              <React.Suspense fallback={<div className="card">Cargando checklist VIR…</div>}><VirUnitChecklist key={`${lot}:${currentUnit}`} unit={displayUnit(currentUnit)} lot={localStorage.getItem(KEY.lot)||lot} zone={currentChecklistConfig.zone||unitZone(currentUnit)} shift={localStorage.getItem(KEY.shift)} authorized={deviceAuth.checked&&deviceAuth.authorized}/></React.Suspense>
+            )}
+            {!isSupervisorMaterial(currentUnit) && currentChecklistConfig.service !== 'TSNU' && !['Polivalente','Logística','VIR'].includes(currentChecklistConfig.checklist) && (
               <div className="card">
                 <button type="button" disabled={["SVB","SVB 4x4"].includes(currentChecklistConfig.checklist) ? !svbAssignedGuard(localStorage.getItem(KEY.shift), new Date(guardTick)) : !currentGuard.active} className="full" style={{ background: "#ffdc45", color: "#222", border: "2px solid #bc9500", fontWeight: 800, padding: 16, borderRadius: 12 }} onClick={() => openSvbChecklist()}>
                   Checklist
@@ -5468,17 +5476,17 @@ function MobileAppRouter(){
   window.addEventListener('cma-mobile-role-changed',refresh);window.addEventListener('storage',storageChanged);window.addEventListener('hashchange',refresh);
   return()=>{window.removeEventListener('cma-mobile-role-changed',refresh);window.removeEventListener('storage',storageChanged);window.removeEventListener('hashchange',refresh);};
  },[]);
- if(routeMode==='worker'&&(role==='auditor'||setupIntent||unresolved))return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v313" provisional={setupIntent||unresolved}
+ if(routeMode==='worker'&&(role==='auditor'||setupIntent||unresolved))return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v314" provisional={setupIntent||unresolved}
   beforeAuthorize={()=>{const issue=unitProfileTransitionIssue(localStorage);if(issue)throw new Error(issue);}}
   onCancelSetup={state=>{returnFromAuditorSetup(localStorage,state,{provisional:setupIntent,unresolved:!!readMobileProfileTransition(localStorage)});setSetupIntent(false);setUnresolved(false);setRole(localStorage.getItem(AUDITOR_MODE_KEY));}}
   onAuthorized={profile=>{commitVerifiedAuditorRoute(localStorage,profile);setRole('auditor');setSetupIntent(false);setUnresolved(false);}}
   onLeave={()=>{localStorage.removeItem(AUDITOR_MODE_KEY);setSetupIntent(false);setUnresolved(false);setRole(null);}}/></React.Suspense>;
  return <App/>;
 }
-createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v313"/><MobileAppRouter /></>);
+createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v314"/><MobileAppRouter /></>);
 if ("serviceWorker" in navigator)
   addEventListener("load", () =>
-    navigator.serviceWorker.register("./sw.js?v=313", {
+    navigator.serviceWorker.register("./sw.js?v=314", {
       updateViaCache: "none",
     }),
   );

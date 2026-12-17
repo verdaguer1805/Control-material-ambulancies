@@ -58,10 +58,10 @@ test('B1103 progress survives closing/reopening and offline retry retains consum
  assert.equal(rpcForTsnuOperation(readTsnuOutbox(s)[0])[1].p_operation_id,'one');
  await syncTsnuOutbox(s,async()=>{});assert.equal(readTsnuOutbox(s).length,0);
 });
-test('Figueres reports keep B1103 shifts, withdrawals and roster while preserving exclusions',()=>{
+test('Figueres reports keep B1103 shifts, withdrawals and VIR roster without temporary exclusions',()=>{
  const data={tsnu:{shifts:[{unit:'B1103',checklist_answers:answers}],withdrawals:[{unit:'B1103',materials:{Gasas:2}}],roster:[{unit:'B1103'}]},svbRoster:[{unit:'G216'}]};
  const result=filterReportUnits(data,lot,'Figueres');
- assert.deepEqual(result.tsnu,data.tsnu);assert.deepEqual(result.svbRoster,[]);
+ assert.deepEqual(result.tsnu,data.tsnu);assert.deepEqual(result.svbRoster,data.svbRoster);
 });
 test('existing TSNU families remain usable and independent',()=>{
  for(const unit of ['T1731','K1375','KE1401','KB1404','VL051']){

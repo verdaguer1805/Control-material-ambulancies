@@ -1,6 +1,7 @@
 import {tsnuAddedUnits} from './tsnu-fleet-additions.mjs';
 export const UNIT_CHECKLIST_KEY = 'cma_unit_checklist_v1';
-export const TSU_CHECKLISTS = ['SVB', 'SVB 4x4', 'Polivalente', 'Logística'];
+export const TSU_CHECKLISTS = ['SVB', 'SVB 4x4', 'VIR', 'Polivalente', 'Logística'];
+export const isVirUnit = unit => /^G3[0-9]+$/i.test(String(unit || '').trim());
 // Operational units supplied externally: keep them available for checklists
 // and reports, but never assign them to Falck stock or consumption. All G2/G3
 // units are externally supplied; the set remains for explicit future rules.
@@ -36,14 +37,17 @@ export function tsnuWarehouse(unit, lot, zone) {
 export function readUnitChecklist(storage, unit, lot) {
   try {
     const value = JSON.parse(storage.getItem(UNIT_CHECKLIST_KEY) || 'null');
-    if (value?.unit === unit && value?.lot === lot && ['TSU','TSNU'].includes(value.service)) return /^BP[0-9]+$/i.test(unit)&&value.service==='TSU'?{...value,checklist:'Polivalente'}:value;
+    if (value?.unit === unit && value?.lot === lot && ['TSU','TSNU'].includes(value.service)) {
+      if (value.service==='TSU' && isVirUnit(unit)) return {...value,checklist:'VIR'};
+      return /^BP[0-9]+$/i.test(unit)&&value.service==='TSU'?{...value,checklist:'Polivalente'}:value;
+    }
   } catch { /* Older assignments keep TSU and their existing settings. */ }
   // Existing operational mobiles need no reassignment or storage reset.
   // An explicit later admin assignment above always takes precedence.
   if (lot === 'Lot 5 · Girona - Alt Maresme' && ['G452','G413','G453'].includes(unit)) {
     return {unit, lot, zone:'Olot', service:'TSU', checklist:'SVB'};
   }
-  return {unit, lot, service:'TSU', checklist:/^BP[0-9]+$/i.test(unit)?'Polivalente':''};
+  return {unit, lot, service:'TSU', checklist:isVirUnit(unit)?'VIR':/^BP[0-9]+$/i.test(unit)?'Polivalente':''};
 }
 export function deviceServiceLabel(unit, lot) {
   return Object.values(TSNU_UNITS[lot] || {}).some(units => Object.hasOwn(units, unit)) || Object.values(RETIRED_TSNU_UNITS[lot]||{}).some(units=>units.includes(unit)) ? 'TSNU · Solo checklist' : 'TSU / Material';
@@ -74,6 +78,8 @@ export function validateUnitChecklist({service, checklist, unit, lot, zone, shif
   if (service === 'TSNU' && !Object.hasOwn(TSNU_UNITS[lot]?.[zone] || {}, unit)) throw new Error('Todavía no hay unidades TSNU configuradas');
   if (supervisor) return {service:'TSU', checklist:'', unit, lot, zone, shift:''};
   if (service === 'TSU' && !TSU_CHECKLISTS.includes(checklist)) throw new Error('Selecciona el tipo de checklist');
+  if (service === 'TSU' && isVirUnit(unit) && checklist !== 'VIR') throw new Error('Las unidades G3 deben usar el checklist VIR');
+  if (service === 'TSU' && checklist === 'VIR' && !isVirUnit(unit)) throw new Error('El checklist VIR solo está disponible para unidades G3');
   if (service === 'TSU' && !['07:00','08:00','09:00'].includes(shift)) throw new Error('Selecciona la hora de inicio de guardia');
   if (service === 'TSNU' && (!warehouse || !warehouseId)) throw new Error('Selecciona el almacén asignado');
   return {service, checklist:service === 'TSNU' ? 'TSNU' : checklist, unit, lot, zone, shift:service === 'TSNU' ? '' : shift, ...(service === 'TSNU' ? {warehouse,warehouseId} : {})};
