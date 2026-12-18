@@ -35,3 +35,11 @@ test('the deployed consumption gate blocks G2/G3 and preserves existing data',()
   assert.doesNotMatch(sql,/delete\s+from\s+public\.(?:device_authorizations|incidents|warehouse_inventory|vir_checklist_submissions)/i);
   assert.match(sql,/create or replace function public\.require_single_consumption_device/);
 });
+
+test('VIR refrigerator point keeps a phone-sized hit target and visible grey marker',()=>{
+  const virMap=readFileSync(new URL('../src/VirChecklistMap.jsx',import.meta.url),'utf8');
+  assert.match(virMap,/asistencial:[^\n]*positions:\{1:\[29,38\]\}/);
+  const css=readFileSync(new URL('../src/vehicle-audit-map.css',import.meta.url),'utf8');
+  assert.match(css,/\.vir-audit-view \.audit-marker\.vir-marker\{[^}]*width:52px[^}]*height:52px/);
+  assert.doesNotMatch(css,/vir-marker\.pending\{background:transparent/);
+});

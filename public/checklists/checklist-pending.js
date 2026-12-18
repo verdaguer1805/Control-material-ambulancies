@@ -1,5 +1,5 @@
-import {svbGuardStatus} from './svb-guard-window.js?v=323';
-import {rememberDailyReminderReceipt} from './checklist-daily-reminder.js?v=323';
+import {svbGuardStatus} from './svb-guard-window.js?v=324';
+import {rememberDailyReminderReceipt} from './checklist-daily-reminder.js?v=324';
 
 export const CHECKLIST_PENDING_PREFIX = 'cma_checklist_pending_v1:';
 export const CHECKLIST_PENDING_EVENT = 'cma:checklist-pending-changed';
@@ -83,5 +83,7 @@ export function showChecklistPendingDialog(message,detail='') {
   dialog.append(heading,identity,body,button);document.body.append(dialog);dialog.showModal();return close;
 }
 export function dismissChecklistPendingDialog(){if(typeof document!=='undefined')document.querySelector('dialog[data-checklist-pending]')?.remove();}
+
+
 
 

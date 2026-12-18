@@ -9,7 +9,9 @@ import './vehicle-audit-map.css';
 export const VIR_PHOTO_LAYOUT={
   posterior:{sectionId:'parte-posterior',title:'Parte posterior',image:'vir/01-parte-posterior-punts-grisos.png',ratio:'941 / 1672',positions:{1:[16,35],2:[38,35],3:[60,35],4:[82,35],5:[17,64],6:[41,64],7:[73,64],8:[14,49]}},
   sillon:{sectionId:'detras-sillon-asistencial',title:'Detrás del sillón asistencial',image:'vir/02-detras-sillon-asistencial-punt-gris.png',ratio:'1672 / 941',positions:{1:[54,40]}},
-  asistencial:{sectionId:'parte-asistencial',title:'Parte asistencial',image:'vir/03-parte-asistencial-punt-gris.png',ratio:'941 / 1672',positions:{1:[29,43]}},
+  // The grey refrigerator point in the source photo is at 29% x / 38% y.
+  // Keep the touch target over the printed point so it opens reliably on phones.
+  asistencial:{sectionId:'parte-asistencial',title:'Parte asistencial',image:'vir/03-parte-asistencial-punt-gris.png',ratio:'941 / 1672',positions:{1:[29,38]}},
 };
 
 const CABINA_ID='cabina-conduccion';
