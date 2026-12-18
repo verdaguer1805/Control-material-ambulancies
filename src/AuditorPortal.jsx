@@ -56,7 +56,7 @@ function UnitToAuditorDialog({change,onCancel,onConfirm}){
   <button type="button" className="primary full" onClick={onConfirm}>Sí, usar como auditor</button>
  </dialog>;
 }
-export default function AuditorPortal({onLeave,onCancelSetup,beforeAuthorize,onAuthorized,provisional=false,rpc=productionCall,storage:localStorage=window.localStorage,simulation=false,version='v323'}){
+export default function AuditorPortal({onLeave,onCancelSetup,beforeAuthorize,onAuthorized,provisional=false,rpc=productionCall,storage:localStorage=window.localStorage,simulation=false,version='v324'}){
  const call=rpc;
  const [cachedProfile]=useState(()=>readOfflineAuditor(localStorage));
  const [canReview,setCanReview]=useState(!!cachedProfile),[connectionNote,setConnectionNote]=useState(cachedProfile?'Revisión local disponible. Comprobando conexión para el envío...':'');
@@ -310,3 +310,5 @@ export default function AuditorPortal({onLeave,onCancelSetup,beforeAuthorize,onA
   <footer className="auditor-send-bar" aria-label="Envío de consumo de auditor"><button type="button" className="primary" disabled={!verified||busy||!Object.values(work?.materials||{}).some(Number)} onClick={send}>{busy?'Confirmando...':'Enviar consumo'}</button></footer></>}
  </main></div>;
 }
+
+
