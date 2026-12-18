@@ -787,7 +787,15 @@ function App() {
   }
   async function prepareDeviceGuard(targetUnit, boundedConsumption = false) {
     const targetLot=localStorage.getItem(KEY.lot) || lot;
-    if(readUnitChecklist(localStorage,targetUnit,targetLot).service==='TSNU') {localStorage.removeItem(GUARD_HANDOFF_KEY);return;}
+    const targetConfig=readUnitChecklist(localStorage,targetUnit,targetLot);
+    // VIR/G2/G3 mobiles are checklist-only and externally supplied.  They
+    // must never enter the consumption-guard recovery path during activation;
+    // keeping the handoff key out of this path also prevents the first
+    // authorization from falling back to demo mode with a recovery warning.
+    if(targetConfig.service==='TSNU' || targetConfig.checklist==='VIR' || !unitUsesWarehouse(targetUnit)) {
+      localStorage.removeItem(GUARD_HANDOFF_KEY);
+      return;
+    }
     const guard=guardState(targetUnit,localStorage.getItem(KEY.shift));
     if(!guard.active) {localStorage.removeItem(GUARD_HANDOFF_KEY);return;}
     const args={p_unit:displayUnit(targetUnit),p_lot:targetLot,p_guard_code:guard.code,p_occurred_at:guard.start.toISOString()};
@@ -1377,7 +1385,7 @@ function App() {
     const selected = svbAssignedGuard(localStorage.getItem(KEY.shift));
     if (!selected) return flash("No hay una guardia disponible para realizar el checklist");
     localStorage.setItem("cma_svb_checklist_context_v1", JSON.stringify({unit: displayUnit(assignedUnit), guardCode: selected.code, guardStartedAt: selected.start, guardEndsAt: selected.end, lot: assignedLot, zone: config.zone || unitZone(assignedUnit), checklist: "SVB", svbVariant: config.checklist}));
-    window.location.assign(new URL("./svb-zones.html?from=pwa-v322", window.location.href).href);
+    window.location.assign(new URL("./svb-zones.html?from=pwa-v323", window.location.href).href);
   }
   async function loadSystemStatus() {
     if(!canReadSystemStatus(adminAccess))return;
@@ -3612,9 +3620,9 @@ function App() {
     <div className="app">
       <header className="header">
         <div className="header-copy">
-          <h1>Control de material <span className="app-version">v322</span></h1>
+          <h1>Control de material <span className="app-version">v323</span></h1>
           <small>
-            {mode === "admin" ? "Administración" : currentChecklistConfig.service === 'TSNU' ? "Checklist TSNU" : "Registro de consumo"}
+            {mode === "admin" ? "Administración" : currentChecklistConfig.service === 'TSNU' ? "Checklist TSNU" : currentChecklistConfig.checklist === 'VIR' ? "Checklist VIR · Inoperatividades" : "Registro de consumo"}
           </small>
           {mode === "worker" && currentUnit && (
             <>
@@ -4740,9 +4748,13 @@ function App() {
                       ? deviceAuth.authorized
                         ? "Dispositivo TSNU autorizado. El checklist y los consumos están conectados con el almacén asignado."
                         : "Unidad TSNU asignada, pero dispositivo sin autorización vigente. La administración debe autorizarlo para registrarlo en Dispositivos oficiales. El checklist todavía no está activo."
-                      : deviceAuth.authorized
-                        ? "Los consumos se enviarán y actualizarán el stock."
-                        : "Puedes probar la aplicación, pero no se enviará ningún dato ni se modificará el stock."}
+                      : currentChecklistConfig.checklist === 'VIR'
+                        ? deviceAuth.authorized
+                          ? "Dispositivo VIR autorizado. Solo se enviarán checklist e inoperatividades."
+                          : "Puedes consultar el checklist VIR, pero debes autorizar el dispositivo para enviar datos."
+                        : deviceAuth.authorized
+                          ? "Los consumos se enviarán y actualizarán el stock."
+                          : "Puedes probar la aplicación, pero no se enviará ningún dato ni se modificará el stock."}
                   </p>
                 </div>
                 {!deviceAuth.authorized && (
@@ -5476,17 +5488,17 @@ function MobileAppRouter(){
   window.addEventListener('cma-mobile-role-changed',refresh);window.addEventListener('storage',storageChanged);window.addEventListener('hashchange',refresh);
   return()=>{window.removeEventListener('cma-mobile-role-changed',refresh);window.removeEventListener('storage',storageChanged);window.removeEventListener('hashchange',refresh);};
  },[]);
- if(routeMode==='worker'&&(role==='auditor'||setupIntent||unresolved))return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v322" provisional={setupIntent||unresolved}
+ if(routeMode==='worker'&&(role==='auditor'||setupIntent||unresolved))return <React.Suspense fallback={<div className="card">Cargando perfil auditor...</div>}><AuditorPortal version="v323" provisional={setupIntent||unresolved}
   beforeAuthorize={()=>{const issue=unitProfileTransitionIssue(localStorage);if(issue)throw new Error(issue);}}
   onCancelSetup={state=>{returnFromAuditorSetup(localStorage,state,{provisional:setupIntent,unresolved:!!readMobileProfileTransition(localStorage)});setSetupIntent(false);setUnresolved(false);setRole(localStorage.getItem(AUDITOR_MODE_KEY));}}
   onAuthorized={profile=>{commitVerifiedAuditorRoute(localStorage,profile);setRole('auditor');setSetupIntent(false);setUnresolved(false);}}
   onLeave={()=>{localStorage.removeItem(AUDITOR_MODE_KEY);setSetupIntent(false);setUnresolved(false);setRole(null);}}/></React.Suspense>;
  return <App/>;
 }
-createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v322"/><MobileAppRouter /></>);
+createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v323"/><MobileAppRouter /></>);
 if ("serviceWorker" in navigator)
   addEventListener("load", () =>
-    navigator.serviceWorker.register("./sw.js?v=322", {
+    navigator.serviceWorker.register("./sw.js?v=323", {
       updateViaCache: "none",
     }),
   );

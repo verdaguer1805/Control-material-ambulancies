@@ -1,4 +1,4 @@
-import {SVB_RIGHT_ZONE_SECTIONS} from './svb-right-zone-data.js?v=322';
+import {SVB_RIGHT_ZONE_SECTIONS} from './svb-right-zone-data.js?v=323';
 
 export const isSvbChecklist = type => type === 'SVB' || type === 'SVB 4x4';
 export const SVB_NORMAL_RIGHT_V1 = [
@@ -60,3 +60,5 @@ export function auditSvbTemplate(draft) {
   // Old drafts contain the catalog snapshot, not a version field.
   return draft?.catalog?.some(item=>item.id.startsWith('Zona derecha-7-'))?'SVB':'SVB 4x4';
 }
+
+

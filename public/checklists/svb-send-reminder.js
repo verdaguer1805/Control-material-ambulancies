@@ -1,15 +1,15 @@
-import { checklistFingerprint, checklistReminderKind, showChecklistSendReminder } from './checklist-send-reminder.js?v=322';
-import { SVB_LEFT_WALL_SECTIONS, sectionStatus, leftRequiredSections, pinSvbLeftVersion } from './svb-left-wall-data.js?v=322';
-import { SVB_FRONT_WALL_SECTIONS, frontSectionStatus, frontRequiredSections, pinSvbFrontVersion } from './svb-front-wall-data.js?v=322';
-import { SVB_RIGHT_ZONE_SECTIONS, rightZoneStatus } from './svb-right-zone-data.js?v=322';
-import { SVB_DOOR_SECTIONS, doorSectionStatus, doorRequired } from './svb-door-data.js?v=322';
-import { cabinStatus } from './svb-cabin-data.js?v=322';
-import { svbGuardStatus } from './svb-guard-window.js?v=322';
-import { readSvbVehicleAssignment } from './svb-vehicle-assignment.js?v=322';
+import { checklistFingerprint, checklistReminderKind, showChecklistSendReminder } from './checklist-send-reminder.js?v=323';
+import { SVB_LEFT_WALL_SECTIONS, sectionStatus, leftRequiredSections, pinSvbLeftVersion } from './svb-left-wall-data.js?v=323';
+import { SVB_FRONT_WALL_SECTIONS, frontSectionStatus, frontRequiredSections, pinSvbFrontVersion } from './svb-front-wall-data.js?v=323';
+import { SVB_RIGHT_ZONE_SECTIONS, rightZoneStatus } from './svb-right-zone-data.js?v=323';
+import { SVB_DOOR_SECTIONS, doorSectionStatus, doorRequired } from './svb-door-data.js?v=323';
+import { cabinStatus } from './svb-cabin-data.js?v=323';
+import { svbGuardStatus } from './svb-guard-window.js?v=323';
+import { readSvbVehicleAssignment } from './svb-vehicle-assignment.js?v=323';
 
-import {pinSvbTemplate,pinSvbRightVersion,svbRightSections} from './svb-template.js?v=322';
-import {readChecklistPending} from './checklist-pending.js?v=322';
-import {svbNotesForAnswers} from './svb-incident-notes.js?v=322';
+import {pinSvbTemplate,pinSvbRightVersion,svbRightSections} from './svb-template.js?v=323';
+import {readChecklistPending} from './checklist-pending.js?v=323';
+import {svbNotesForAnswers} from './svb-incident-notes.js?v=323';
 const read = (storage, key) => { try { return JSON.parse(storage.getItem(key) || '{}'); } catch { return {}; } };
 const scopeOf = (context, vehicle) => `${context.unit}:${context.guardCode}:${vehicle}`;
 export const svbSentSnapshotKey = (context, vehicle) => `cma_svb_sent_snapshot_v1:${scopeOf(context, vehicle)}`;
@@ -75,7 +75,7 @@ export function installSvbSendReminder({ overview = false, send, canPrompt = () 
       // Recheck context/completeness in the existing submit handler; never send a different guard.
       if (overview) return send();
       sessionStorage.setItem(`cma_svb_send_intent_v1:${scope}`, snapshot);
-      location.assign('./svb-zones.html?v=322');
+      location.assign('./svb-zones.html?v=323');
     }, () => { closeModal = null; });
   }
   addEventListener('cma:svb-answers-changed', () => queueMicrotask(check));
@@ -85,3 +85,5 @@ export function installSvbSendReminder({ overview = false, send, canPrompt = () 
   addEventListener('storage', check);
   setTimeout(check, 0);
 }
+
+
