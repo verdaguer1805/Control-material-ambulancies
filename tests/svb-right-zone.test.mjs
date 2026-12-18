@@ -9,6 +9,12 @@ test("right compartment three requires six irrigation sera 100 ml and four 250 m
  assert.deepEqual(SVB_RIGHT_ZONE_SECTIONS.find(s=>s.id===3).items,["Suero fisiológico de irrigación 100 ml · 6 unidades","Suero fisiológico de irrigación 250 ml · 4 unidades"]);
 });
 
+test("right compartment four uses chlorhexidine 10 ml",()=>{
+ const items=SVB_RIGHT_ZONE_SECTIONS.find(s=>s.id===4).items;
+ assert.ok(items.includes("Clorhexidina acuosa 2 % 10 ml · 5 unidades"));
+ assert.ok(!items.some(item=>item.includes("Clorhexidina acuosa 2 % 100 ml")));
+});
+
 test("guantes L y XL en 2, M y S en 2a, también en auditorías",()=>{
  assert.deepEqual(SVB_RIGHT_ZONE_SECTIONS.find(s=>s.id===2).items,["Guantes talla L · 1 caja","Guantes talla XL · 1 caja"]);
  const section=SVB_RIGHT_ZONE_SECTIONS.find(s=>s.id==="2a");

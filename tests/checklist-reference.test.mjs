@@ -65,7 +65,7 @@ test('Admin checklist reference exposes the VIR template and all four sections',
     'Cabina de conducción',
   ]);
   const items = sections.flatMap(section => section.groups.flatMap(group => group.items));
-  assert.equal(items.length, 27);
+  assert.equal(items.length, 41);
   assert.ok(items.includes('Nevera · Funciona / No funciona'));
   assert.ok(items.includes('Linterna + cono'));
 });

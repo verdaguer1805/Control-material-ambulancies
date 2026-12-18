@@ -34,10 +34,17 @@ function rawChecklistReferenceSections(type) {
     key:`VIR:${section.id}`,
     area:'',
     title:section.title,
-    groups:section.points.map(point=>({
-      title:`Punto ${point.number}`,
-      items:point.materials.map(item=>item.choices?.length ? `${item.label} · ${item.choices.join(' / ')}` : item.label),
-    })),
+    groups:section.points.flatMap(point=>{
+      const pointTitle=point.number==null?'':`Punto ${point.number}`;
+      const groups=[];
+      for(const item of point.materials){
+        const title=item.group ? [pointTitle,item.group].filter(Boolean).join(' · ') : pointTitle;
+        const display=item.choices?.length ? `${item.label} · ${item.choices.join(' / ')}` : item.label;
+        const last=groups[groups.length-1];
+        if(last?.title===title)last.items.push(display);else groups.push({title,items:[display]});
+      }
+      return groups;
+    }),
   }));
   if (isSvbChecklist(type)) return svbAreas.map(([area,sections])=>[area,area==='Zona derecha'?svbRightSections(type):sections]).flatMap(([area, sections]) =>
     sections.filter(section => !section.pendingDefinition).map(section => ({
