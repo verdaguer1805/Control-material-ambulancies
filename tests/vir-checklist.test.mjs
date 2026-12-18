@@ -22,6 +22,8 @@ test('VIR catalogue keeps the three photos, cabina without photo, and nested Sch
  assert.equal(schiller.subgroups[0].materials.length,4);assert.equal(schiller.subgroups[1].materials.length,4);assert.equal(schiller.subgroups[2].materials.length,3);
  assert.ok(VIR_ITEMS.some(item=>item.label==='Bomba de perfusión + soporte'));
  assert.ok(VIR_ITEMS.some(item=>item.label==='Aspirador de secreciones'));
+ const map=readFileSync(new URL('../src/VirChecklistMap.jsx',import.meta.url),'utf8');
+ assert.match(map,/Bolsillos del Schiller/);assert.match(map,/Materiales bajo el compartimento/);
 });
 
 test('VIR drafts preserve earlier answers and cap notes without accepting grey items',()=>{

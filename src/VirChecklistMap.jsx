@@ -57,7 +57,9 @@ export default function VirChecklistMap({draft,update,busy=false,offlineReview=f
   };
   const pointItems=selectedPoint?virPointItems(selectedPoint):[];
   const renderPoint=selectedPoint=><>
-    {selectedPoint.materials.map(material=><Fragment key={material.id}>
+    {selectedPoint.materials.map((material,index)=><Fragment key={material.id}>
+      {material.subgroups?.length>0&&<h4 className="vir-subgroup-title">Bolsillos del Schiller</h4>}
+      {index>0&&selectedPoint.materials[index-1].subgroups?.length>0&&<h4 className="vir-external-title">Materiales bajo el compartimento {selectedPoint.number}</h4>}
       {row(material)}
       {material.subgroups?.map(group=><div key={group.id}>
         <h4>{group.title}</h4>
