@@ -66,7 +66,7 @@ export default function VirUnitChecklist({unit,lot,zone,shift,authorized}){
   finally{sendLock.current=false;setBusy(false);}
  }
  useEffect(()=>{if(!open||!validation.valid||busy||sent||pending||!authorized||!current||prompted.current===snap)return;prompted.current=snap;},[open,validation.valid,busy,sent,pending,authorized,current,snap]);
- const sectionCards=useMemo(()=>VIR_SECTIONS.map(section=><details key={section.id} className="card vir-section" open={openSections.has(section.id)} onToggle={event=>setOpenSections(previous=>{const next=new Set(previous);if(event.currentTarget.open)next.add(section.id);else next.delete(section.id);return next;})}>
+ const sectionCards=useMemo(()=>VIR_SECTIONS.map(section=><details key={section.id} className="card vir-section" open={openSections.has(section.id)} onToggle={event=>{const isOpen=event.currentTarget.open;setOpenSections(previous=>{const next=new Set(previous);if(isOpen)next.add(section.id);else next.delete(section.id);return next;});}}>
   <summary>{section.title}</summary>
   {section.image&&<img src={section.image} alt={`Referencia ${section.title}`} style={{width:'100%',maxHeight:360,objectFit:'contain',borderRadius:12,background:'#f4f6f8'}}/>}
   {section.points.map(point=>{
