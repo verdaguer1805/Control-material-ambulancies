@@ -68,4 +68,7 @@ test('Admin checklist reference exposes the VIR template and all four sections',
   assert.equal(items.length, 41);
   assert.ok(items.includes('Nevera · Funciona / No funciona'));
   assert.ok(items.includes('Linterna + cono'));
+  const posterior=sections.find(section=>section.key==='VIR:parte-posterior');
+  assert.ok(posterior.groups.some(group=>group.title==='Compartimento 7' && group.items.includes('Schiller')));
+  assert.ok(posterior.groups.some(group=>group.title==='Compartimento 7 · Schiller · Bolsillo lateral derecho' && group.items.includes('Sensor capnógrafo')));
 });

@@ -35,15 +35,18 @@ function rawChecklistReferenceSections(type) {
     area:'',
     title:section.title,
     groups:section.points.flatMap(point=>{
-      const pointTitle=point.number==null?'':`Punto ${point.number}`;
-      const groups=[];
+      const pointTitle=point.number==null?'':`Compartimento ${point.number}`;
+      const topLevel={title:pointTitle,items:[]};
+      const groups=[topLevel];
+      const display=item=>item.choices?.length ? `${item.label} · ${item.choices.join(' / ')}` : item.label;
       for(const item of point.materials){
-        const title=item.group ? [pointTitle,item.group].filter(Boolean).join(' · ') : pointTitle;
-        const display=item.choices?.length ? `${item.label} · ${item.choices.join(' / ')}` : item.label;
-        const last=groups[groups.length-1];
-        if(last?.title===title)last.items.push(display);else groups.push({title,items:[display]});
+        topLevel.items.push(display(item));
+        for(const subgroup of item.subgroups || []) groups.push({
+          title:[pointTitle,item.label,subgroup.title].filter(Boolean).join(' · '),
+          items:(subgroup.materials || []).map(display),
+        });
       }
-      return groups;
+      return groups.filter(group=>group.items.length);
     }),
   }));
   if (isSvbChecklist(type)) return svbAreas.map(([area,sections])=>[area,area==='Zona derecha'?svbRightSections(type):sections]).flatMap(([area, sections]) =>

@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {VIR_CHECKLIST_VERSION,VIR_ITEMS,VIR_SECTIONS,createVirDraft,setVirItem,validateVirDraft} from './vir-checklist.mjs';
+import {VIR_CHECKLIST_VERSION,VIR_ITEMS,VIR_SECTIONS,virPointItems,createVirDraft,setVirItem,validateVirDraft} from './vir-checklist.mjs';
 import {svbAssignedGuard} from './svb-guard-window.mjs';
 import {VEHICLE_REGISTRY} from './vehicle-registry.mjs';
 import {supabase} from './supabase';
@@ -16,7 +16,7 @@ function payload(draft){
  const answers={vir:{}},notes={vir:{}};
  for(const section of VIR_SECTIONS){
   const sectionAnswers=answers.vir[section.title]={},sectionNotes=notes.vir[section.title]={};
-  for(const point of section.points)for(const item of point.materials){
+  for(const point of section.points)for(const item of virPointItems(point)){
    sectionAnswers[item.label]=draft.answers?.[item.id]||'';
    if(draft.notes?.[item.id])sectionNotes[item.label]=String(draft.notes[item.id]).slice(0,50);
   }
@@ -69,7 +69,10 @@ export default function VirUnitChecklist({unit,lot,zone,shift,authorized}){
  const sectionCards=useMemo(()=>VIR_SECTIONS.map(section=><details key={section.id} className="card vir-section" open={openSections.has(section.id)} onToggle={event=>setOpenSections(previous=>{const next=new Set(previous);if(event.currentTarget.open)next.add(section.id);else next.delete(section.id);return next;})}>
   <summary>{section.title}</summary>
   {section.image&&<img src={section.image} alt={`Referencia ${section.title}`} style={{width:'100%',maxHeight:360,objectFit:'contain',borderRadius:12,background:'#f4f6f8'}}/>}
-  {section.points.map(point=><div key={point.id} className="vir-point">{point.number!=null&&<h4>Punto {point.number}</h4>}{point.materials.map((item,index)=>{const answer=current?.answers?.[item.id]||'';const previous=point.materials[index-1];const subgroup=item.group&&item.group!==previous?.group;return <React.Fragment key={item.id}>{subgroup&&<h5 className="vir-subgroup">{item.group}</h5>}<div className="vir-item"><div className="vir-item-label"><strong>{item.label}</strong></div><div className="toolbar"><button type="button" className={answer==='ok'?'primary':''} disabled={busy||!authorized||Boolean(current?.confirmedAt)} onClick={()=>update(item,'ok',current?.notes?.[item.id]||'')}>Correcto</button><button type="button" className={answer==='issue'?'danger':''} disabled={busy||!authorized||Boolean(current?.confirmedAt)} onClick={()=>update(item,'issue',current?.notes?.[item.id]||'')}>Incidencia</button></div>{answer==='issue'&&<label>Observaciones (máx. 50 caracteres)<input maxLength={50} value={current?.notes?.[item.id]||''} disabled={busy||!authorized||Boolean(current?.confirmedAt)} onChange={event=>update(item,'issue',event.target.value)}/></label>}<span className={`status-dot ${answer||'pending'}`} aria-label={answer==='ok'?'Correcto':answer==='issue'?'Incidencia':'Pendiente'} /></div></React.Fragment>})}</div>)}
+  {section.points.map(point=>{
+    const renderItem=item=>{const answer=current?.answers?.[item.id]||'';return <div key={item.id} className="vir-item"><div className="vir-item-label"><strong>{item.label}</strong></div><div className="toolbar"><button type="button" className={answer==='ok'?'primary':''} disabled={busy||!authorized||Boolean(current?.confirmedAt)} onClick={()=>update(item,'ok',current?.notes?.[item.id]||'')}>Correcto</button><button type="button" className={answer==='issue'?'danger':''} disabled={busy||!authorized||Boolean(current?.confirmedAt)} onClick={()=>update(item,'issue',current?.notes?.[item.id]||'')}>Incidencia</button></div>{answer==='issue'&&<label>Observaciones (máx. 50 caracteres)<input maxLength={50} value={current?.notes?.[item.id]||''} disabled={busy||!authorized||Boolean(current?.confirmedAt)} onChange={event=>update(item,'issue',event.target.value)}/></label>}<span className={`status-dot ${answer||'pending'}`} aria-label={answer==='ok'?'Correcto':answer==='issue'?'Incidencia':'Pendiente'} /></div>};
+    return <div key={point.id} className="vir-point">{point.number!=null&&<h4>Compartimento {point.number}</h4>}{point.materials.map(item=><React.Fragment key={item.id}>{renderItem(item)}{item.subgroups?.length>0&&<div className="vir-material-subgroups">{item.subgroups.map(group=><div key={group.id} className="vir-subgroup-block"><h5 className="vir-subgroup">{group.title}</h5>{group.materials.map(renderItem)}</div>)}</div>}</React.Fragment>)}</div>;
+  })}
  </details>),[current,openSections,busy,authorized]);
  return <section className="card" data-checklist-active={open||busy?'true':undefined}>
   <ChecklistPendingNotice lot={lot} zone={zone} unit={unit} type="VIR"/>

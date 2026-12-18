@@ -1,6 +1,39 @@
 export const VIR_CHECKLIST_VERSION = 'VIR-v1';
 export const VIR_NOTE_MAX_LENGTH = 50;
 
+const freezeMaterials = materials => Object.freeze(materials.map(material => Object.freeze(material)));
+const VIR_SCHILLER_POCKETS = Object.freeze([
+  {
+    id: 'vir-posterior-7-schiller-central',
+    title: 'Bolsillo central',
+    materials: freezeMaterials([
+      { id: 'vir-posterior-7-dea', label: 'Parches DEA conectados' },
+      { id: 'vir-posterior-7-des', label: 'Parches DES adulto + pediátrico' },
+      { id: 'vir-posterior-7-ecg', label: 'Parche ECG' },
+      { id: 'vir-posterior-7-gillette', label: 'Gillette' },
+    ]),
+  },
+  {
+    id: 'vir-posterior-7-schiller-right',
+    title: 'Bolsillo lateral derecho',
+    materials: freezeMaterials([
+      { id: 'vir-posterior-7-ecg12', label: 'ECG 12 derivaciones' },
+      { id: 'vir-posterior-7-pulsi', label: 'Pulsi' },
+      { id: 'vir-posterior-7-capno', label: 'Sensor capnógrafo' },
+      { id: 'vir-posterior-7-trueta', label: 'Tarjeta acceso Trueta' },
+    ]),
+  },
+  {
+    id: 'vir-posterior-7-schiller-left',
+    title: 'Bolsillo lateral izquierdo',
+    materials: freezeMaterials([
+      { id: 'vir-posterior-7-manguito-pedi', label: 'Manguito pediátrico' },
+      { id: 'vir-posterior-7-manguito-m', label: 'Manguito normal talla M' },
+      { id: 'vir-posterior-7-manguito-obeso', label: 'Manguito obesos' },
+    ]),
+  },
+]);
+
 export const VIR_SECTIONS = Object.freeze([
   {
     id: 'parte-posterior',
@@ -14,20 +47,9 @@ export const VIR_SECTIONS = Object.freeze([
       { id: 'vir-posterior-5', number: 5, materials: Object.freeze([{ id: 'vir-posterior-5-material', label: 'LUCAS' }]) },
       { id: 'vir-posterior-6', number: 6, materials: Object.freeze([{ id: 'vir-posterior-6-material', label: 'Maleta de intervención' }]) },
       { id: 'vir-posterior-7', number: 7, materials: Object.freeze([
-        { id: 'vir-posterior-7-schiller', label: 'Schiller' },
+        { id: 'vir-posterior-7-schiller', label: 'Schiller', subgroups: VIR_SCHILLER_POCKETS },
         { id: 'vir-posterior-7-respirador', label: 'Respirador' },
         { id: 'vir-posterior-7-aspirador', label: 'Aspirador de secreciones' },
-        { id: 'vir-posterior-7-dea', group: 'Bolsillo central', label: 'Parches DEA conectados' },
-        { id: 'vir-posterior-7-des', group: 'Bolsillo central', label: 'Parches DES adulto + pediátrico' },
-        { id: 'vir-posterior-7-ecg', group: 'Bolsillo central', label: 'Parche ECG' },
-        { id: 'vir-posterior-7-gillette', group: 'Bolsillo central', label: 'Gillette' },
-        { id: 'vir-posterior-7-ecg12', group: 'Bolsillo lateral derecho', label: 'ECG 12 derivaciones' },
-        { id: 'vir-posterior-7-pulsi', group: 'Bolsillo lateral derecho', label: 'Pulsi' },
-        { id: 'vir-posterior-7-capno', group: 'Bolsillo lateral derecho', label: 'Sensor capnógrafo' },
-        { id: 'vir-posterior-7-trueta', group: 'Bolsillo lateral derecho', label: 'Tarjeta acceso Trueta' },
-        { id: 'vir-posterior-7-manguito-pedi', group: 'Bolsillo lateral izquierdo', label: 'Manguito pediátrico' },
-        { id: 'vir-posterior-7-manguito-m', group: 'Bolsillo lateral izquierdo', label: 'Manguito normal talla M' },
-        { id: 'vir-posterior-7-manguito-obeso', group: 'Bolsillo lateral izquierdo', label: 'Manguito obesos' },
       ]) },
       { id: 'vir-posterior-8', number: 8, materials: Object.freeze([
         { id: 'vir-posterior-8-impresora', label: 'Impresora portátil' },
@@ -82,7 +104,13 @@ export const VIR_SECTIONS = Object.freeze([
 ]);
 
 export const VIR_POINTS = Object.freeze(VIR_SECTIONS.flatMap(section => section.points));
-export const VIR_ITEMS = Object.freeze(VIR_POINTS.flatMap(point => point.materials));
+export function virMaterialItems(material) {
+  return [material, ...(material?.subgroups || []).flatMap(group => group.materials || [])];
+}
+export function virPointItems(point) {
+  return (point.materials || []).flatMap(virMaterialItems);
+}
+export const VIR_ITEMS = Object.freeze(VIR_POINTS.flatMap(virPointItems));
 export const VIR_ITEM_IDS = new Set(VIR_ITEMS.map(item => item.id));
 
 export function createVirDraft({ unit, lot, zone, startedAt = new Date().toISOString() }) {
