@@ -6,7 +6,7 @@ import {supabase} from './supabase';
 import {withRequestDeadline,REQUEST_TIMEOUT_MESSAGE} from '../public/checklists/request-deadline.js';
 import ChecklistPendingNotice from './ChecklistPendingNotice.jsx';
 import VirChecklistMap from './VirChecklistMap.jsx';
-import {readChecklistPending,beginChecklistAttempt,failChecklistAttempt,confirmChecklistAttempt,checklistPendingText,checklistPendingLabel,showChecklistPendingDialog} from '../public/checklists/checklist-pending.js';
+import {readChecklistPending,beginChecklistAttempt,failChecklistAttempt,confirmChecklistAttempt,checklistPendingKey,checklistPendingText,checklistPendingLabel,showChecklistPendingDialog} from '../public/checklists/checklist-pending.js';
 
 const DRAFT_PREFIX='cma_vir_checklist_v1:';
 const clean=value=>String(value||'').trim();
@@ -66,6 +66,15 @@ export default function VirUnitChecklist({unit,lot,zone,shift,authorized}){
   }catch(e){try{failChecklistAttempt(localStorage,attempt,e);}catch{} const message=/CHECKLIST_REQUEST_TIMEOUT/.test(e.message||'')?REQUEST_TIMEOUT_MESSAGE:'El servidor no ha confirmado el checklist. Las respuestas y el envío se conservan. Con cobertura, pulsa Reintentar envío. No borres los datos de la aplicación.';setError(message);showChecklistPendingDialog(message,`${unit} · Vehículo ${current.vehicle} · Guardia ${current.guardCode}`);}
   finally{sendLock.current=false;setBusy(false);}
  }
+ function discardCurrentChecklist(){
+  if(!current||busy||!authorized||current.confirmedAt)return;
+  if(!window.confirm('¿Descartar este borrador VIR y empezar de nuevo? Solo se eliminarán las respuestas pendientes de esta unidad, guardia y vehículo.'))return;
+  try{
+   localStorage.removeItem(key);
+   localStorage.removeItem(checklistPendingKey({lot,zone,unit,type:'VIR',guardCode:current.guardCode,vehicle:current.vehicle}));
+   setDraft(null);setError('');window.dispatchEvent(new Event('cma:checklist-pending-changed'));
+  }catch{setError('No se ha podido descartar el borrador. No se ha borrado ningún dato.');}
+ }
  useEffect(()=>{if(!open||!validation.valid||busy||sent||pending||!authorized||!current||prompted.current===snap)return;prompted.current=snap;},[open,validation.valid,busy,sent,pending,authorized,current,snap]);
  return <section className="card" data-checklist-active={open||busy?'true':undefined}>
   <ChecklistPendingNotice lot={lot} zone={zone} unit={unit} type="VIR"/>
@@ -73,6 +82,6 @@ export default function VirUnitChecklist({unit,lot,zone,shift,authorized}){
   {open&&<><h3>Checklist VIR</h3><p>Unidad <strong>{unit}</strong> · Vehículo <strong>{vehicle||'Sin asignar'}</strong></p>
    {(!vehicle||editingVehicle)?<div><label>Rotulación del vehículo<input inputMode="numeric" maxLength={4} value={vehicleInput} disabled={busy} onChange={event=>setVehicleInput(event.target.value)}/></label><button type="button" disabled={busy||!authorized} onClick={assignVehicle}>Guardar vehículo</button></div>:<button type="button" className="secondary" disabled={busy} onClick={()=>{setVehicleInput(vehicle);setEditingVehicle(true);}}>Cambiar vehículo</button>}
    <p>{guard?`Guardia ${guard.code} · ${new Date(guard.start).toLocaleString('es-ES',{timeZone:'Europe/Madrid'})}`:'Comprueba el horario de guardia asignado.'}</p>
-   {current&&<><p role="status">{sent?'Checklist enviado y confirmado por el servidor.':pending?'Envío pendiente de confirmar. Las respuestas quedan protegidas para reintentar sin duplicar.':validation.valid?'Todos los materiales revisados. Falta enviar.':'Revisa todos los materiales antes de enviar.'}</p><VirChecklistMap draft={current} update={persist} busy={busy||!authorized||Boolean(current.confirmedAt)}/><button type="button" className="primary full" disabled={!validation.valid||busy||!authorized||Boolean(current.confirmedAt)} onClick={submit}>{busy?'Enviando…':sent?'✓ Checklist enviado':current.confirmedAt?'Checklist enviado':'Finalizar y enviar checklist'}</button></>}
+   {current&&<><p role="status">{sent?'Checklist enviado y confirmado por el servidor.':pending?'Envío pendiente de confirmar. Las respuestas quedan protegidas para reintentar sin duplicar.':validation.valid?'Todos los materiales revisados. Falta enviar.':'Revisa todos los materiales antes de enviar.'}</p><VirChecklistMap draft={current} update={persist} busy={busy||!authorized||Boolean(current.confirmedAt)}/><button type="button" className="primary full" disabled={!validation.valid||busy||!authorized||Boolean(current.confirmedAt)} onClick={submit}>{busy?'Enviando…':sent?'✓ Checklist enviado':current.confirmedAt?'Checklist enviado':'Finalizar y enviar checklist'}</button>{!current.confirmedAt&&<button type="button" className="secondary full" disabled={busy||!authorized} onClick={discardCurrentChecklist}>Descartar este borrador y empezar de nuevo</button>}</>}
   </>}{error&&<p role="alert">{error}</p>}</section>;
 }
