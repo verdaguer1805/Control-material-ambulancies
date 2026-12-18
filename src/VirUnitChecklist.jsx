@@ -6,7 +6,7 @@ import {supabase} from './supabase';
 import {withRequestDeadline,REQUEST_TIMEOUT_MESSAGE} from '../public/checklists/request-deadline.js';
 import ChecklistPendingNotice from './ChecklistPendingNotice.jsx';
 import VirChecklistMap from './VirChecklistMap.jsx';
-import {readChecklistPending,beginChecklistAttempt,failChecklistAttempt,confirmChecklistAttempt,checklistPendingKey,checklistPendingText,checklistPendingLabel,showChecklistPendingDialog} from '../public/checklists/checklist-pending.js';
+import {readChecklistPending,beginChecklistAttempt,failChecklistAttempt,confirmChecklistAttempt,checklistPendingKey,checklistPendingText,checklistPendingLabel,showChecklistPendingDialog,listChecklistPending} from '../public/checklists/checklist-pending.js';
 
 const DRAFT_PREFIX='cma_vir_checklist_v1:';
 const clean=value=>String(value||'').trim();
@@ -71,6 +71,11 @@ export default function VirUnitChecklist({unit,lot,zone,shift,authorized}){
   if(!window.confirm('¿Descartar este borrador VIR y empezar de nuevo? Solo se eliminarán las respuestas pendientes de esta unidad, guardia y vehículo.'))return;
   try{
    localStorage.removeItem(key);
+   // Remove every pending VIR receipt for this exact unit/guard/vehicle. Older
+   // drafts can differ only by a legacy whitespace/normalisation variant and
+   // would otherwise keep the banner visible after the user confirms discard.
+   const pendingRows=listChecklistPending(localStorage,{lot,zone,unit,type:'VIR'}).filter(row=>row.guardCode===current.guardCode&&String(row.vehicle).trim()===String(current.vehicle).trim());
+   for(const row of pendingRows)localStorage.removeItem(checklistPendingKey(row));
    localStorage.removeItem(checklistPendingKey({lot,zone,unit,type:'VIR',guardCode:current.guardCode,vehicle:current.vehicle}));
    setDraft(null);setError('');window.dispatchEvent(new Event('cma:checklist-pending-changed'));
   }catch{setError('No se ha podido descartar el borrador. No se ha borrado ningún dato.');}
