@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {checklistPendingKey,readChecklistPending,listChecklistPending,beginChecklistAttempt,failChecklistAttempt,confirmChecklistAttempt,checklistPendingText} from '../public/checklists/checklist-pending.js';
+import {checklistPendingKey,readChecklistPending,listChecklistPending,beginChecklistAttempt,failChecklistAttempt,confirmChecklistAttempt,checklistPendingText,clearChecklistPendingScope} from '../public/checklists/checklist-pending.js';
 const memory=()=>{const m=new Map();return {m,get length(){return m.size},key:i=>[...m.keys()][i],getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}};
 const scope={lot:'Lot 5 · Girona - Alt Maresme',zone:'Olot',unit:'G450',type:'SVB',vehicle:'5439',guardCode:'261126',guardStartedAt:'2026-11-26T06:00:00Z'};
 test('pending attempt is durable before HTTP and survives reload, timeout and reconnection',()=>{
@@ -40,6 +40,17 @@ test('guard expiry preserves warning and identity instead of moving it to a new 
  assert.match(checklistPendingText(row,new Date('2026-11-27T06:00:00Z')),/no lo envíes.*turno nuevo/);
  assert.equal(readChecklistPending(s,{...scope,guardCode:'271126'}),null);
  assert.equal(s.length,1);
+});
+test('explicit VIR cleanup removes every local VIR guard/vehicle attempt for one unit only',()=>{
+ const s=memory(),vir={lot:scope.lot,zone:scope.zone,unit:'G305',type:'VIR'};
+ beginChecklistAttempt(s,{...vir,vehicle:'5307',guardCode:'181226',guardStartedAt:'2026-12-18T06:00:00Z'});
+ beginChecklistAttempt(s,{...vir,vehicle:'5305',guardCode:'171226',guardStartedAt:'2026-12-17T06:00:00Z'});
+ beginChecklistAttempt(s,{...vir,vehicle:'5307',guardCode:'181226',guardStartedAt:'2026-12-18T06:00:00Z',zone:'Figueres'});
+ beginChecklistAttempt(s,{...vir,vehicle:'5439',guardCode:'181226',guardStartedAt:'2026-12-18T06:00:00Z',type:'SVB'});
+ assert.equal(clearChecklistPendingScope(s,vir),2);
+ assert.equal(listChecklistPending(s,{...vir}).length,0);
+ assert.equal(listChecklistPending(s,{lot:scope.lot,zone:'Figueres',unit:'G305',type:'VIR'}).length,1);
+ assert.equal(listChecklistPending(s,{lot:scope.lot,zone:scope.zone,unit:'G305',type:'SVB'}).length,1);
 });
 test('corrupted pending and storage failure never erase previous information or permit a fresh attempt',()=>{
  const s=memory(),key=checklistPendingKey(scope);s.setItem(key,'broken');

@@ -1,5 +1,5 @@
-import {svbGuardStatus} from './svb-guard-window.js?v=325';
-import {rememberDailyReminderReceipt} from './checklist-daily-reminder.js?v=325';
+import {svbGuardStatus} from './svb-guard-window.js?v=326';
+import {rememberDailyReminderReceipt} from './checklist-daily-reminder.js?v=326';
 
 export const CHECKLIST_PENDING_PREFIX = 'cma_checklist_pending_v1:';
 export const CHECKLIST_PENDING_EVENT = 'cma:checklist-pending-changed';
@@ -33,6 +33,26 @@ export function listChecklistPending(storage,scope) {
     const row=readChecklistPending(storage,identity);if(row)rows.push(row);
   }
   return rows.sort((a,b)=>String(a.guardStartedAt||a.firstAttemptAt||'').localeCompare(String(b.guardStartedAt||b.firstAttemptAt||'')));
+}
+// Explicit local cleanup for a single checklist type and unit scope. This is
+// never a server delete: it only removes durable pending-send receipts after
+// the caller has shown its own confirmation dialog.
+export function clearChecklistPendingScope(storage,scope) {
+  const keys=[];
+  for(let i=0;i<storage.length;i++){
+    const key=storage.key(i);if(!key?.startsWith(CHECKLIST_PENDING_PREFIX))continue;
+    try{
+      const values=JSON.parse(key.slice(CHECKLIST_PENDING_PREFIX.length));
+      if(!Array.isArray(values)||values.length!==fields.length)continue;
+      const identity=Object.fromEntries(fields.map((field,index)=>[field,values[index]]));
+      checklistPendingKey(identity);
+      if(['lot','zone','unit','type'].some(field=>scope[field]!==undefined&&scope[field]!==identity[field]))continue;
+      keys.push(key);
+    }catch{ /* leave malformed data untouched */ }
+  }
+  for(const key of keys)storage.removeItem(key);
+  if(keys.length)changed();
+  return keys.length;
 }
 // This is a durable warning/attempt receipt, not permission to send another guard.
 // Save BEFORE HTTP so closing the app during the request cannot erase the warning.

@@ -6,7 +6,7 @@ import {supabase} from './supabase';
 import {withRequestDeadline,REQUEST_TIMEOUT_MESSAGE} from '../public/checklists/request-deadline.js';
 import ChecklistPendingNotice from './ChecklistPendingNotice.jsx';
 import VirChecklistMap from './VirChecklistMap.jsx';
-import {readChecklistPending,beginChecklistAttempt,failChecklistAttempt,confirmChecklistAttempt,checklistPendingKey,checklistPendingText,checklistPendingLabel,showChecklistPendingDialog,listChecklistPending} from '../public/checklists/checklist-pending.js';
+import {readChecklistPending,beginChecklistAttempt,failChecklistAttempt,confirmChecklistAttempt,showChecklistPendingDialog,clearChecklistPendingScope} from '../public/checklists/checklist-pending.js';
 
 const DRAFT_PREFIX='cma_vir_checklist_v1:';
 const clean=value=>String(value||'').trim();
@@ -51,6 +51,20 @@ export default function VirUnitChecklist({unit,lot,zone,shift,authorized}){
  function persist(next){try{localStorage.setItem(draftKey(next),JSON.stringify(next));setDraft(next);setError('');return true;}catch{setError('No se ha podido guardar el cambio en este móvil. No cierres la pantalla y avisa a supervisión.');return false;}}
  function update(item,answer,note){if(!current||busy||!authorized||current.confirmedAt)return;persist(setVirItem(current,item.id,answer,note));}
  function assignVehicle(){const value=vehicleInput.replace(/\D/g,'').slice(0,4);if(!/^\d{4}$/.test(value)){setError('Introduce las 4 cifras de la rotulación del vehículo.');return;}setVehicle(value);setEditingVehicle(false);}
+ function clearAllLocalVirWork(){
+  if(busy||!authorized)return;
+  if(!window.confirm('¿Eliminar todos los pendientes VIR guardados en este móvil para esta unidad? Solo afecta a esta unidad, zona y lote; no borra históricos ni datos del servidor.'))return;
+  try{
+   clearChecklistPendingScope(localStorage,{lot,zone,unit,type:'VIR'});
+   const draftKeys=[];
+   for(let i=0;i<localStorage.length;i++){
+    const storageKey=localStorage.key(i);if(!storageKey?.startsWith(DRAFT_PREFIX))continue;
+    try{const row=JSON.parse(localStorage.getItem(storageKey)||'null');if(row?.checklist==='VIR'&&row.lot===lot&&row.zone===zone&&row.unit===unit)draftKeys.push(storageKey);}catch{}
+   }
+   for(const storageKey of draftKeys)localStorage.removeItem(storageKey);
+   setDraft(null);setError('');window.dispatchEvent(new Event('cma:checklist-pending-changed'));
+  }catch{setError('No se han podido eliminar los pendientes VIR locales. No se ha borrado ningún dato.');}
+ }
  async function submit(){
   if(sendLock.current||!current||!authorized||!validation.valid)return;
   const now=svbAssignedGuard(shift);if(!now||now.code!==current.guardCode||now.start!==current.guardStartedAt){setTick(Date.now());setError('Ha cambiado la guardia. El checklist anterior se conserva y no se enviará como uno nuevo.');return;}
@@ -68,21 +82,11 @@ export default function VirUnitChecklist({unit,lot,zone,shift,authorized}){
  }
  function discardCurrentChecklist(){
   if(!current||busy||!authorized||current.confirmedAt)return;
-  if(!window.confirm('¿Descartar este borrador VIR y empezar de nuevo? Solo se eliminarán las respuestas pendientes de esta unidad, guardia y vehículo.'))return;
-  try{
-   localStorage.removeItem(key);
-   // Remove every pending VIR receipt for this exact unit/guard/vehicle. Older
-   // drafts can differ only by a legacy whitespace/normalisation variant and
-   // would otherwise keep the banner visible after the user confirms discard.
-   const pendingRows=listChecklistPending(localStorage,{lot,zone,unit,type:'VIR'}).filter(row=>row.guardCode===current.guardCode&&String(row.vehicle).trim()===String(current.vehicle).trim());
-   for(const row of pendingRows)localStorage.removeItem(checklistPendingKey(row));
-   localStorage.removeItem(checklistPendingKey({lot,zone,unit,type:'VIR',guardCode:current.guardCode,vehicle:current.vehicle}));
-   setDraft(null);setError('');window.dispatchEvent(new Event('cma:checklist-pending-changed'));
-  }catch{setError('No se ha podido descartar el borrador. No se ha borrado ningún dato.');}
+  clearAllLocalVirWork();
  }
  useEffect(()=>{if(!open||!validation.valid||busy||sent||pending||!authorized||!current||prompted.current===snap)return;prompted.current=snap;},[open,validation.valid,busy,sent,pending,authorized,current,snap]);
  return <section className="card" data-checklist-active={open||busy?'true':undefined}>
-  <ChecklistPendingNotice lot={lot} zone={zone} unit={unit} type="VIR"/>
+  <ChecklistPendingNotice lot={lot} zone={zone} unit={unit} type="VIR" onClear={clearAllLocalVirWork}/>
   <button type="button" className="primary full" disabled={busy} onClick={()=>{setTick(Date.now());setOpen(!open);}}>{open?'Cerrar checklist':'Checklist VIR'}</button>
   {open&&<><h3>Checklist VIR</h3><p>Unidad <strong>{unit}</strong> · Vehículo <strong>{vehicle||'Sin asignar'}</strong></p>
    {(!vehicle||editingVehicle)?<div><label>Rotulación del vehículo<input inputMode="numeric" maxLength={4} value={vehicleInput} disabled={busy} onChange={event=>setVehicleInput(event.target.value)}/></label><button type="button" disabled={busy||!authorized} onClick={assignVehicle}>Guardar vehículo</button></div>:<button type="button" className="secondary" disabled={busy} onClick={()=>{setVehicleInput(vehicle);setEditingVehicle(true);}}>Cambiar vehículo</button>}
