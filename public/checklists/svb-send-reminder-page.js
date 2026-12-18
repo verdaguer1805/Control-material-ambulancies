@@ -1,3 +1,3 @@
-import { installSvbSendReminder } from './svb-send-reminder.js?v=318';
+import { installSvbSendReminder } from './svb-send-reminder.js?v=319';
 // Local photo previews must never navigate to a real submission.
 if (!new URLSearchParams(location.search).has('local')) installSvbSendReminder();
