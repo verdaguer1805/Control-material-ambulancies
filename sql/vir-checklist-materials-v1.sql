@@ -39,7 +39,6 @@ returns jsonb language sql immutable set search_path='' as $catalog$
     {"id":"vir-cabina-1-tarjeta-gasoil","label":"Tarjeta gasoil","section":"Cabina de conducción"},
     {"id":"vir-cabina-2-parte-accidentes","label":"Parte de accidentes","section":"Cabina de conducción"},
     {"id":"vir-cabina-3-hoja-reclamaciones","label":"Hoja de reclamaciones","section":"Cabina de conducción"},
-    {"id":"vir-cabina-4-tarjeta-trueta","label":"Tarjeta Trueta","section":"Cabina de conducción"},
     {"id":"vir-cabina-5-seguro-coche","label":"Seguro del coche","section":"Cabina de conducción"},
     {"id":"vir-cabina-6-certificacion-sanitaria","label":"Certificación sanitaria","section":"Cabina de conducción"},
     {"id":"vir-cabina-7-hoja-limpieza","label":"Hoja de limpieza","section":"Cabina de conducción"},
@@ -53,8 +52,9 @@ $catalog$;
 revoke all on function app_private.vir_checklist_catalog_v1() from public,anon,authenticated;
 
 select
-  jsonb_array_length(app_private.vir_checklist_catalog_v1())=41 as vir_catalog_count_ready,
+  jsonb_array_length(app_private.vir_checklist_catalog_v1())=40 as vir_catalog_count_ready,
   exists(select 1 from jsonb_array_elements(app_private.vir_checklist_catalog_v1()) item where item->>'id'='vir-posterior-7-aspirador') as vir_aspirador_ready,
   exists(select 1 from jsonb_array_elements(app_private.vir_checklist_catalog_v1()) item where item->>'id'='vir-posterior-8-nebulizador') as vir_nebulizador_ready,
-  exists(select 1 from jsonb_array_elements(app_private.vir_checklist_catalog_v1()) item where item->>'id'='vir-cabina-12-telefono-unidad') as vir_cabina_group_ready;
+  exists(select 1 from jsonb_array_elements(app_private.vir_checklist_catalog_v1()) item where item->>'id'='vir-cabina-12-telefono-unidad') as vir_cabina_group_ready,
+  not exists(select 1 from jsonb_array_elements(app_private.vir_checklist_catalog_v1()) item where item->>'id'='vir-cabina-4-tarjeta-trueta') as vir_cabina_trueta_removed;
 commit;

@@ -89,7 +89,6 @@ export const VIR_SECTIONS = Object.freeze([
         { id: 'vir-cabina-1-tarjeta-gasoil', label: 'Tarjeta gasoil' },
         { id: 'vir-cabina-2-parte-accidentes', label: 'Parte de accidentes' },
         { id: 'vir-cabina-3-hoja-reclamaciones', label: 'Hoja de reclamaciones' },
-        { id: 'vir-cabina-4-tarjeta-trueta', label: 'Tarjeta Trueta' },
         { id: 'vir-cabina-5-seguro-coche', label: 'Seguro del coche' },
         { id: 'vir-cabina-6-certificacion-sanitaria', label: 'Certificación sanitaria' },
         { id: 'vir-cabina-7-hoja-limpieza', label: 'Hoja de limpieza' },

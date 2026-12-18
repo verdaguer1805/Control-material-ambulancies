@@ -60,7 +60,6 @@ returns jsonb language sql immutable set search_path='' as $catalog$
     {"id":"vir-cabina-1-tarjeta-gasoil","label":"Tarjeta gasoil","section":"Cabina de conducción"},
     {"id":"vir-cabina-2-parte-accidentes","label":"Parte de accidentes","section":"Cabina de conducción"},
     {"id":"vir-cabina-3-hoja-reclamaciones","label":"Hoja de reclamaciones","section":"Cabina de conducción"},
-    {"id":"vir-cabina-4-tarjeta-trueta","label":"Tarjeta Trueta","section":"Cabina de conducción"},
     {"id":"vir-cabina-5-seguro-coche","label":"Seguro del coche","section":"Cabina de conducción"},
     {"id":"vir-cabina-6-certificacion-sanitaria","label":"Certificación sanitaria","section":"Cabina de conducción"},
     {"id":"vir-cabina-7-hoja-limpieza","label":"Hoja de limpieza","section":"Cabina de conducción"},
@@ -149,5 +148,6 @@ grant execute on function public.get_vir_checklists_report(text,text,date,date) 
 
 select to_regprocedure('public.submit_vir_checklist(uuid,text,text,timestamptz,text,jsonb,jsonb)') is not null as vir_units_ready,
   to_regprocedure('public.get_vir_checklists_report(text,text,date,date)') is not null as vir_reports_ready,
-  jsonb_array_length(app_private.vir_checklist_catalog_v1())=27 as vir_catalog_ready;
+  jsonb_array_length(app_private.vir_checklist_catalog_v1())=40 as vir_catalog_ready,
+  not exists(select 1 from jsonb_array_elements(app_private.vir_checklist_catalog_v1()) item where item->>'id'='vir-cabina-4-tarjeta-trueta') as vir_cabina_trueta_removed;
 commit;

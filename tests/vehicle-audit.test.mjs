@@ -26,7 +26,7 @@ test('audits use production catalogs including nested bags and cabin; pending ty
  for(const section of SVB_FRONT_WALL_SECTIONS.filter(s=>!s.pendingDefinition))for(const item of frontSectionItems(section))assert.ok(svb.some(x=>x.label===item));
  assert.ok(auditGroups('SVB').some(x=>x.title==='Cabina de conducción'));
  assert.equal(auditItems('Polivalente').length,281);assert.equal(auditItems('Logística').length,92);
- const vir=auditItems('VIR');assert.equal(vir.length,41);assert.equal(new Set(vir.map(x=>x.id)).size,vir.length);
+ const vir=auditItems('VIR');assert.equal(vir.length,40);assert.equal(new Set(vir.map(x=>x.id)).size,vir.length);
  assert.deepEqual(auditGroups('VIR').map(group=>group.title),['Parte posterior','Detrás del sillón asistencial','Parte asistencial','Cabina de conducción']);
  assert.ok(vir.some(item=>item.label==='Nevera'&&item.section==='Parte asistencial'));
 });

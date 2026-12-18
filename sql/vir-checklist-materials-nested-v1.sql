@@ -1,7 +1,6 @@
--- VIR: estructura anidada del compartimento 7.
--- Mantiene los mismos 41 identificadores y etiquetas; solo añade el padre
--- de los materiales que están dentro de Schiller. No toca envíos, stock ni
--- respuestas ya guardadas. Se puede ejecutar de forma idempotente.
+-- VIR: catálogo vigente con estructura anidada del compartimento 7.
+-- Retira solo la tarjeta de Trueta de Cabina de conducción y conserva
+-- identificadores, envíos, stock y respuestas históricas. Es idempotente.
 begin;
 set local lock_timeout='3s';
 set local statement_timeout='30s';
@@ -41,7 +40,6 @@ returns jsonb language sql immutable set search_path='' as $catalog$
     {"id":"vir-cabina-1-tarjeta-gasoil","label":"Tarjeta gasoil","section":"Cabina de conducción"},
     {"id":"vir-cabina-2-parte-accidentes","label":"Parte de accidentes","section":"Cabina de conducción"},
     {"id":"vir-cabina-3-hoja-reclamaciones","label":"Hoja de reclamaciones","section":"Cabina de conducción"},
-    {"id":"vir-cabina-4-tarjeta-trueta","label":"Tarjeta Trueta","section":"Cabina de conducción"},
     {"id":"vir-cabina-5-seguro-coche","label":"Seguro del coche","section":"Cabina de conducción"},
     {"id":"vir-cabina-6-certificacion-sanitaria","label":"Certificación sanitaria","section":"Cabina de conducción"},
     {"id":"vir-cabina-7-hoja-limpieza","label":"Hoja de limpieza","section":"Cabina de conducción"},
@@ -55,7 +53,8 @@ $catalog$;
 revoke all on function app_private.vir_checklist_catalog_v1() from public,anon,authenticated;
 
 select
-  jsonb_array_length(app_private.vir_checklist_catalog_v1())=41 as vir_catalog_count_ready,
+  jsonb_array_length(app_private.vir_checklist_catalog_v1())=40 as vir_catalog_count_ready,
   (select count(*)=11 from jsonb_array_elements(app_private.vir_checklist_catalog_v1()) item where item->>'parent'='vir-posterior-7-schiller') as vir_nested_schiller_ready,
-  not exists(select 1 from jsonb_array_elements(app_private.vir_checklist_catalog_v1()) item where item->>'parent' is not null and item->>'parent'<>'vir-posterior-7-schiller') as vir_nested_parent_scope_ready;
+  not exists(select 1 from jsonb_array_elements(app_private.vir_checklist_catalog_v1()) item where item->>'parent' is not null and item->>'parent'<>'vir-posterior-7-schiller') as vir_nested_parent_scope_ready,
+  not exists(select 1 from jsonb_array_elements(app_private.vir_checklist_catalog_v1()) item where item->>'id'='vir-cabina-4-tarjeta-trueta') as vir_cabina_trueta_removed;
 commit;

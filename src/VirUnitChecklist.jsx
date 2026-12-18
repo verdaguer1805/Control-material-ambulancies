@@ -1,10 +1,11 @@
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {VIR_CHECKLIST_VERSION,VIR_ITEMS,VIR_SECTIONS,virPointItems,createVirDraft,setVirItem,validateVirDraft} from './vir-checklist.mjs';
 import {svbAssignedGuard} from './svb-guard-window.mjs';
 import {VEHICLE_REGISTRY} from './vehicle-registry.mjs';
 import {supabase} from './supabase';
 import {withRequestDeadline,REQUEST_TIMEOUT_MESSAGE} from '../public/checklists/request-deadline.js';
 import ChecklistPendingNotice from './ChecklistPendingNotice.jsx';
+import VirChecklistMap from './VirChecklistMap.jsx';
 import {readChecklistPending,beginChecklistAttempt,failChecklistAttempt,confirmChecklistAttempt,checklistPendingText,checklistPendingLabel,showChecklistPendingDialog} from '../public/checklists/checklist-pending.js';
 
 const DRAFT_PREFIX='cma_vir_checklist_v1:';
@@ -25,7 +26,7 @@ function payload(draft){
 }
 
 export default function VirUnitChecklist({unit,lot,zone,shift,authorized}){
- const [open,setOpen]=useState(false),[openSections,setOpenSections]=useState(new Set()),[vehicle,setVehicle]=useState(()=>vehicleFor(unit,lot,zone)),[vehicleInput,setVehicleInput]=useState(''),[editingVehicle,setEditingVehicle]=useState(false);
+ const [open,setOpen]=useState(false),[vehicle,setVehicle]=useState(()=>vehicleFor(unit,lot,zone)),[vehicleInput,setVehicleInput]=useState(''),[editingVehicle,setEditingVehicle]=useState(false);
  const [draft,setDraft]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[tick,setTick]=useState(Date.now());
  const sendLock=useRef(false),prompted=useRef('');
  const guard=svbAssignedGuard(shift,new Date(tick));
@@ -66,20 +67,12 @@ export default function VirUnitChecklist({unit,lot,zone,shift,authorized}){
   finally{sendLock.current=false;setBusy(false);}
  }
  useEffect(()=>{if(!open||!validation.valid||busy||sent||pending||!authorized||!current||prompted.current===snap)return;prompted.current=snap;},[open,validation.valid,busy,sent,pending,authorized,current,snap]);
- const sectionCards=useMemo(()=>VIR_SECTIONS.map(section=><details key={section.id} className="card vir-section" open={openSections.has(section.id)} onToggle={event=>{const isOpen=event.currentTarget.open;setOpenSections(previous=>{const next=new Set(previous);if(isOpen)next.add(section.id);else next.delete(section.id);return next;});}}>
-  <summary>{section.title}</summary>
-  {section.image&&<img src={section.image} alt={`Referencia ${section.title}`} style={{width:'100%',maxHeight:360,objectFit:'contain',borderRadius:12,background:'#f4f6f8'}}/>}
-  {section.points.map(point=>{
-    const renderItem=item=>{const answer=current?.answers?.[item.id]||'';return <div key={item.id} className="vir-item"><div className="vir-item-label"><strong>{item.label}</strong></div><div className="toolbar"><button type="button" className={answer==='ok'?'primary':''} disabled={busy||!authorized||Boolean(current?.confirmedAt)} onClick={()=>update(item,'ok',current?.notes?.[item.id]||'')}>Correcto</button><button type="button" className={answer==='issue'?'danger':''} disabled={busy||!authorized||Boolean(current?.confirmedAt)} onClick={()=>update(item,'issue',current?.notes?.[item.id]||'')}>Incidencia</button></div>{answer==='issue'&&<label>Observaciones (máx. 50 caracteres)<input maxLength={50} value={current?.notes?.[item.id]||''} disabled={busy||!authorized||Boolean(current?.confirmedAt)} onChange={event=>update(item,'issue',event.target.value)}/></label>}<span className={`status-dot ${answer||'pending'}`} aria-label={answer==='ok'?'Correcto':answer==='issue'?'Incidencia':'Pendiente'} /></div>};
-    return <div key={point.id} className="vir-point">{point.number!=null&&<h4>Compartimento {point.number}</h4>}{point.materials.map(item=><React.Fragment key={item.id}>{renderItem(item)}{item.subgroups?.length>0&&<div className="vir-material-subgroups">{item.subgroups.map(group=><div key={group.id} className="vir-subgroup-block"><h5 className="vir-subgroup">{group.title}</h5>{group.materials.map(renderItem)}</div>)}</div>}</React.Fragment>)}</div>;
-  })}
- </details>),[current,openSections,busy,authorized]);
  return <section className="card" data-checklist-active={open||busy?'true':undefined}>
   <ChecklistPendingNotice lot={lot} zone={zone} unit={unit} type="VIR"/>
   <button type="button" className="primary full" disabled={busy} onClick={()=>{setTick(Date.now());setOpen(!open);}}>{open?'Cerrar checklist':'Checklist VIR'}</button>
   {open&&<><h3>Checklist VIR</h3><p>Unidad <strong>{unit}</strong> · Vehículo <strong>{vehicle||'Sin asignar'}</strong></p>
    {(!vehicle||editingVehicle)?<div><label>Rotulación del vehículo<input inputMode="numeric" maxLength={4} value={vehicleInput} disabled={busy} onChange={event=>setVehicleInput(event.target.value)}/></label><button type="button" disabled={busy||!authorized} onClick={assignVehicle}>Guardar vehículo</button></div>:<button type="button" className="secondary" disabled={busy} onClick={()=>{setVehicleInput(vehicle);setEditingVehicle(true);}}>Cambiar vehículo</button>}
    <p>{guard?`Guardia ${guard.code} · ${new Date(guard.start).toLocaleString('es-ES',{timeZone:'Europe/Madrid'})}`:'Comprueba el horario de guardia asignado.'}</p>
-   {current&&<><p role="status">{sent?'Checklist enviado y confirmado por el servidor.':pending?'Envío pendiente de confirmar. Las respuestas quedan protegidas para reintentar sin duplicar.':validation.valid?'Todos los materiales revisados. Falta enviar.':'Revisa todos los materiales antes de enviar.'}</p>{sectionCards}<button type="button" className="primary full" disabled={!validation.valid||busy||!authorized||Boolean(current.confirmedAt)} onClick={submit}>{busy?'Enviando…':sent?'✓ Checklist enviado':current.confirmedAt?'Checklist enviado':'Finalizar y enviar checklist'}</button></>}
+   {current&&<><p role="status">{sent?'Checklist enviado y confirmado por el servidor.':pending?'Envío pendiente de confirmar. Las respuestas quedan protegidas para reintentar sin duplicar.':validation.valid?'Todos los materiales revisados. Falta enviar.':'Revisa todos los materiales antes de enviar.'}</p><VirChecklistMap draft={current} update={persist} busy={busy||!authorized||Boolean(current.confirmedAt)}/><button type="button" className="primary full" disabled={!validation.valid||busy||!authorized||Boolean(current.confirmedAt)} onClick={submit}>{busy?'Enviando…':sent?'✓ Checklist enviado':current.confirmedAt?'Checklist enviado':'Finalizar y enviar checklist'}</button></>}
   </>}{error&&<p role="alert">{error}</p>}</section>;
 }

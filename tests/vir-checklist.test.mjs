@@ -7,12 +7,14 @@ import {checklistReportZoneState,checklistIncidentDetails} from '../src/checklis
 import {checklistReferenceSections} from '../src/checklist-reference.mjs';
 
 test('VIR catalogue keeps the three photos, cabina without photo, and nested Schiller materials',()=>{
- assert.equal(VIR_CHECKLIST_VERSION,'VIR-v1');assert.equal(VIR_ITEMS.length,41);
+ assert.equal(VIR_CHECKLIST_VERSION,'VIR-v1');assert.equal(VIR_ITEMS.length,40);
  assert.equal(VIR_SECTIONS.filter(section=>section.image).length,3);assert.equal(VIR_SECTIONS.find(section=>section.id==='cabina-conduccion').image,null);
  assert.ok(VIR_ITEMS.some(item=>item.label==='Linterna + cono'));assert.equal(VIR_ITEMS.filter(item=>item.label==='Cargadores').length,1);
  assert.ok(VIR_ITEMS.some(item=>item.label==='Cargadores · 2 unidades'));
  const cabina=VIR_SECTIONS.find(section=>section.id==='cabina-conduccion');
- assert.equal(cabina.points.length,1);assert.equal(cabina.points[0].number,undefined);assert.equal(cabina.points[0].materials.length,12);
+ assert.equal(cabina.points.length,1);assert.equal(cabina.points[0].number,undefined);assert.equal(cabina.points[0].materials.length,11);
+ assert.ok(!cabina.points[0].materials.some(item=>item.label==='Tarjeta Trueta'));
+ assert.ok(VIR_ITEMS.some(item=>item.label==='Tarjeta acceso Trueta'));
  const compartment7=VIR_SECTIONS.find(section=>section.id==='parte-posterior').points.find(point=>point.number===7);
  assert.deepEqual(compartment7.materials.map(item=>item.label),['Schiller','Respirador','Aspirador de secreciones']);
  const schiller=compartment7.materials.find(item=>item.id==='vir-posterior-7-schiller');
@@ -38,7 +40,7 @@ test('VIR reference keeps nested pocket groups and one unnumbered cabina section
  const cabina=sections.find(section=>section.key==='VIR:cabina-conduccion');
  assert.ok(posterior.groups.some(group=>group.title==='Compartimento 7' && group.items.includes('Schiller') && group.items.includes('Respirador') && group.items.includes('Aspirador de secreciones')));
  assert.ok(posterior.groups.some(group=>group.title==='Compartimento 7 · Schiller · Bolsillo central'));
- assert.equal(cabina.groups.length,1);assert.equal(cabina.groups[0].title,'');assert.equal(cabina.groups[0].items.length,12);
+ assert.equal(cabina.groups.length,1);assert.equal(cabina.groups[0].title,'');assert.equal(cabina.groups[0].items.length,11);assert.ok(!cabina.groups[0].items.includes('Tarjeta Trueta'));
 });
 
 test('VIR submissions join the TSU report, show one VIR state and retain incident notes',()=>{
