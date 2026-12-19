@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {VIR_CHECKLIST_VERSION,VIR_ITEMS,VIR_SECTIONS,virPointItems,createVirDraft,setVirItem,validateVirDraft} from './vir-checklist.mjs';
 import {svbAssignedGuard} from './svb-guard-window.mjs';
 import {VEHICLE_REGISTRY} from './vehicle-registry.mjs';
-import {supabase} from './supabase';
+import {supabase,ensureAnonymousSession} from './supabase';
 import {withRequestDeadline,REQUEST_TIMEOUT_MESSAGE} from '../public/checklists/request-deadline.js';
 import ChecklistPendingNotice from './ChecklistPendingNotice.jsx';
 import VirChecklistMap from './VirChecklistMap.jsx';
@@ -90,6 +90,7 @@ export default function VirUnitChecklist({unit,lot,zone,shift,authorized}){
   try{
    const sentDraft={...current,lockedRequest:payload(current)};persist(sentDraft);
    attempt=beginChecklistAttempt(localStorage,{...sentDraft,type:'VIR'});
+   await ensureAnonymousSession();
    const result=await withRequestDeadline(signal=>supabase.rpc('submit_vir_checklist',sentDraft.lockedRequest).abortSignal(signal));
    if(result.error)throw result.error;
    if(result.data?.id!==sentDraft.id||result.data.unit!==sentDraft.unit||result.data.lot!==sentDraft.lot||result.data.zone!==sentDraft.zone||result.data.guard_code!==sentDraft.guardCode||result.data.vehicle_label!==sentDraft.vehicle||!Number.isFinite(Date.parse(result.data?.submitted_at)))throw new Error('CHECKLIST_CONFIRMATION_MISSING');
