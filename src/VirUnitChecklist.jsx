@@ -25,6 +25,24 @@ function payload(draft){
  return {p_id:draft.id,p_guard_code:draft.guardCode,p_vehicle_label:draft.vehicle,p_guard_started_at:draft.guardStartedAt,p_template_version:VIR_CHECKLIST_VERSION,p_answers:answers,p_notes:notes};
 }
 
+function submissionMessage(error){
+ const text=String(error?.message||error||'');
+ const code=String(error?.code||'');
+ const reason=`${code} ${text}`;
+ if(/DEVICE_NOT_AUTHORIZED/.test(reason))return 'Supabase ha rebutjat l’enviament: aquest mòbil no consta autoritzat per a la unitat. Torna a autoritzar el dispositiu.';
+ if(/MOBILE_PROFILE_CONFLICT/.test(reason))return 'Supabase ha rebutjat l’enviament: el mòbil encara té un perfil d’auditor actiu. Cal tancar aquest perfil abans d’enviar el VIR.';
+ if(/VIR_VEHICLE_NOT_REGISTERED/.test(reason))return 'Supabase ha rebutjat l’enviament: el vehicle indicat no està registrat per a aquesta unitat i zona.';
+ if(/INVALID_VIR_GUARD/.test(reason))return 'Supabase ha rebutjat l’enviament: la guàrdia del VIR no coincideix amb l’horari o la data seleccionats.';
+ if(/CHECKLIST_GUARD_EXPIRED/.test(reason))return 'Supabase ha rebutjat l’enviament: el termini d’aquesta guàrdia ja ha vençut.';
+ if(/CHECKLIST_GUARD_TOO_EARLY/.test(reason))return 'Supabase ha rebutjat l’enviament: encara és massa aviat per enviar aquesta guàrdia.';
+ if(/INCOMPLETE_VIR_CHECKLIST|INVALID_VIR_CATALOG/.test(reason))return 'Supabase ha rebutjat l’enviament: el catàleg VIR del mòbil no coincideix amb el del servidor.';
+ if(/VIR_CHECKLIST_ALREADY_SUBMITTED/.test(reason))return 'Supabase ja té un checklist VIR enviat per aquesta guàrdia i vehicle.';
+ if(/VIR_SUBMISSION_CONFLICT/.test(reason))return 'Supabase ha detectat un conflicte amb un enviament anterior d’aquest checklist.';
+ if(/PGRST202|42883|submit_vir_checklist/.test(reason))return 'El servidor no té disponible la funció de recepció del checklist VIR.';
+ if(/CHECKLIST_REQUEST_TIMEOUT/.test(reason))return REQUEST_TIMEOUT_MESSAGE;
+ return `El servidor no ha confirmat el checklist (${code||'error no identificat'}). Les respostes i l’enviament es conserven; reintenta amb cobertura.`;
+}
+
 export default function VirUnitChecklist({unit,lot,zone,shift,authorized}){
  const [open,setOpen]=useState(false),[vehicle,setVehicle]=useState(()=>vehicleFor(unit,lot,zone)),[vehicleInput,setVehicleInput]=useState(''),[editingVehicle,setEditingVehicle]=useState(false);
  const [draft,setDraft]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[tick,setTick]=useState(Date.now());
@@ -77,7 +95,7 @@ export default function VirUnitChecklist({unit,lot,zone,shift,authorized}){
    if(result.data?.id!==sentDraft.id||result.data.unit!==sentDraft.unit||result.data.lot!==sentDraft.lot||result.data.zone!==sentDraft.zone||result.data.guard_code!==sentDraft.guardCode||result.data.vehicle_label!==sentDraft.vehicle||!Number.isFinite(Date.parse(result.data?.submitted_at)))throw new Error('CHECKLIST_CONFIRMATION_MISSING');
    persist({...sentDraft,confirmedAt:result.data.submitted_at,sentSnapshot:snapshot(sentDraft)});
    confirmChecklistAttempt(localStorage,attempt,result.data.submitted_at);
-  }catch(e){try{failChecklistAttempt(localStorage,attempt,e);}catch{} const message=/CHECKLIST_REQUEST_TIMEOUT/.test(e.message||'')?REQUEST_TIMEOUT_MESSAGE:'El servidor no ha confirmado el checklist. Las respuestas y el envío se conservan. Con cobertura, pulsa Reintentar envío. No borres los datos de la aplicación.';setError(message);showChecklistPendingDialog(message,`${unit} · Vehículo ${current.vehicle} · Guardia ${current.guardCode}`);}
+  }catch(e){try{failChecklistAttempt(localStorage,attempt,e);}catch{} const message=submissionMessage(e);setError(message);showChecklistPendingDialog(message,`${unit} · Vehículo ${current.vehicle} · Guardia ${current.guardCode}`);}
   finally{sendLock.current=false;setBusy(false);}
  }
  function discardCurrentChecklist(){
