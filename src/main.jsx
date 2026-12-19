@@ -5498,7 +5498,7 @@ function MobileAppRouter(){
 createRoot(document.getElementById("root")).render(<><AppUpdateNotice version="v327"/><MobileAppRouter /></>);
 if ("serviceWorker" in navigator)
   addEventListener("load", () =>
-    navigator.serviceWorker.register("./sw.js?v=327", {
+    navigator.serviceWorker.register("./sw.js?v=327-hotfix", {
       updateViaCache: "none",
     }),
   );

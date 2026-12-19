@@ -8,8 +8,8 @@ const release=main.match(/className="app-version">v(\d+)</)[1];
 
 test('home, worker, checklist headings and registration must belong to the same release',()=>{
  const worker=fs.readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
- assert.ok(worker.includes(`const CACHE = "cma-v${release}"`));
- assert.ok(main.includes(`./sw.js?v=${release}`));
+ assert.ok(worker.includes(`const CACHE = "cma-v${release}-hotfix"`));
+ assert.ok(main.includes(`./sw.js?v=${release}-hotfix`));
  assert.ok(main.includes(`./svb-zones.html?from=pwa-v${release}`));
  for(const file of ['svb-zones.html','svb-preview.html','svb-front-preview.html','svb-right-preview.html','svb-door-preview.html']){
   const html=fs.readFileSync(new URL(`../public/${file}`,import.meta.url),'utf8');

@@ -40,7 +40,8 @@ function submissionMessage(error){
  if(/VIR_SUBMISSION_CONFLICT/.test(reason))return 'Supabase ha detectat un conflicte amb un enviament anterior d’aquest checklist.';
  if(/PGRST202|42883|submit_vir_checklist/.test(reason))return 'El servidor no té disponible la funció de recepció del checklist VIR.';
  if(/CHECKLIST_REQUEST_TIMEOUT/.test(reason))return REQUEST_TIMEOUT_MESSAGE;
- return `El servidor no ha confirmat el checklist (${code||'error no identificat'}). Les respostes i l’enviament es conserven; reintenta amb cobertura.`;
+ const detail=text&&text!==code?` · ${text.replace(/\s+/g,' ').slice(0,160)}`:'';
+ return `El servidor no ha confirmat el checklist (${code||'error no identificat'}${detail}). Les respostes i l’enviament es conserven; reintenta amb cobertura.`;
 }
 
 export default function VirUnitChecklist({unit,lot,zone,shift,authorized}){
