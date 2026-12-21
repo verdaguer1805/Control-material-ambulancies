@@ -104,8 +104,18 @@ begin
     where jsonb_typeof(i.value)<>'string' or i.value #>> '{}' not in ('ok','issue')
       or not exists(select 1 from jsonb_array_elements(v_catalog) c where c->>'label'=i.key))
   then raise exception 'INVALID_VIR_CATALOG';end if;
-  if exists(select 1 from jsonb_each(coalesce(p_notes,'{}'::jsonb)) s cross join lateral jsonb_each(s.value) n
-    where jsonb_typeof(n.value)<>'string' or length(n.value #>> '{}')>50) then raise exception 'INVALID_VIR_NOTE';end if;
+  -- Notes mirror the answer shape: vir -> section -> material -> text.
+  -- Validate the material values, not the intermediate section objects.
+  if exists(select 1 from jsonb_each(coalesce(p_notes,'{}'::jsonb)) s
+    where jsonb_typeof(s.value)<>'object')
+    or exists(select 1 from jsonb_each(coalesce(p_notes,'{}'::jsonb)) s
+      cross join lateral jsonb_each(s.value) n
+      where jsonb_typeof(n.value)<>'object')
+    or exists(select 1 from jsonb_each(coalesce(p_notes,'{}'::jsonb)) s
+      cross join lateral jsonb_each(s.value) n
+      cross join lateral jsonb_each(n.value) m
+      where jsonb_typeof(m.value)<>'string' or length(m.value #>> '{}')>50)
+  then raise exception 'INVALID_VIR_NOTE';end if;
   v_local_start:=p_guard_started_at at time zone 'Europe/Madrid';
   if to_char(v_local_start,'DDMMYY')<>p_guard_code or extract(hour from v_local_start) not in (7,8,9)
     or extract(minute from v_local_start)<>0 or extract(second from v_local_start)<>0 then raise exception 'INVALID_VIR_GUARD';end if;
