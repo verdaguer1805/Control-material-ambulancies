@@ -30,7 +30,9 @@ export const STAGED_WAREHOUSE_DEPLOYMENTS = ['Figueres', 'Girona', 'Blanes'].map
   if (zone === 'Blanes') {
     const pineda = deployment.warehouses.find((w) => w.id === 'lot5_blanes_pineda_de_mar');
     if (!pineda) throw new Error('Missing Pineda de Mar warehouse');
-    const pineda1 = { ...pineda, id: 'lot5_blanes_pineda_de_mar_1', name: 'Pineda G443/G445', unitCount: 2 };
+    // Keep the original ID so existing inventory, movements and history remain
+    // attached to the first physical point.
+    const pineda1 = { ...pineda, name: 'Pineda G443/G445', unitCount: 2 };
     const pineda2 = { ...pineda, id: 'lot5_blanes_pineda_de_mar_2', name: 'Pineda G444', unitCount: 1 };
     deployment.warehouses = deployment.warehouses.flatMap((w) =>
       w.id === pineda.id ? [pineda1, pineda2] : [w]);

@@ -20,10 +20,10 @@ test('validated zones count only stock-supplied ambulances and keep three superv
 
 test('Pineda de Mar keeps one population with two physical warehouses', () => {
   const blanes = configs.find((c) => c.zone === 'Blanes');
-  assert.equal(blanes.warehouses.find((w) => w.id === 'lot5_blanes_pineda_de_mar_1').unitCount, 2);
+  assert.equal(blanes.warehouses.find((w) => w.id === 'lot5_blanes_pineda_de_mar').unitCount, 2);
   assert.equal(blanes.warehouses.find((w) => w.id === 'lot5_blanes_pineda_de_mar_2').unitCount, 1);
-  assert.equal(blanes.unitAssignments.G443, 'lot5_blanes_pineda_de_mar_1');
-  assert.equal(blanes.unitAssignments.G445, 'lot5_blanes_pineda_de_mar_1');
+  assert.equal(blanes.unitAssignments.G443, 'lot5_blanes_pineda_de_mar');
+  assert.equal(blanes.unitAssignments.G445, 'lot5_blanes_pineda_de_mar');
   assert.equal(blanes.unitAssignments.G444, 'lot5_blanes_pineda_de_mar_2');
   assert.equal(new Set(blanes.warehouses.map((w) => w.name)).size, blanes.warehouses.length);
 });
