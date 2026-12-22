@@ -5,7 +5,7 @@ import { DEFAULT_STOCK_LOT, getWarehouseScope } from '../src/warehouse-config.mj
 
 test('validated zones count only stock-supplied ambulances and keep three supervisor assignments', () => {
   assert.deepEqual(configs.map(c => c.warehouses.reduce((n, w) => n + w.unitCount, 0)), [14, 17, 18]);
-  assert.deepEqual(configs.map(c => c.warehouses.length - 1), [9, 9, 9]);
+  assert.deepEqual(configs.map(c => c.warehouses.length - 1), [9, 9, 10]);
   const assignments = configs.flatMap(c => Object.keys(c.unitAssignments));
   assert.equal(assignments.length, 52);
   assert.equal(new Set(assignments).size, 52);
@@ -16,6 +16,16 @@ test('validated zones count only stock-supplied ambulances and keep three superv
     assert.equal(c.initializeRpc, null);
     assert(!c.warehouses.some(w => w.id.includes('olot')));
   }
+});
+
+test('Pineda de Mar keeps one population with two physical warehouses', () => {
+  const blanes = configs.find((c) => c.zone === 'Blanes');
+  assert.equal(blanes.warehouses.find((w) => w.id === 'lot5_blanes_pineda_de_mar_1').unitCount, 2);
+  assert.equal(blanes.warehouses.find((w) => w.id === 'lot5_blanes_pineda_de_mar_2').unitCount, 1);
+  assert.equal(blanes.unitAssignments.G443, 'lot5_blanes_pineda_de_mar_1');
+  assert.equal(blanes.unitAssignments.G445, 'lot5_blanes_pineda_de_mar_1');
+  assert.equal(blanes.unitAssignments.G444, 'lot5_blanes_pineda_de_mar_2');
+  assert.equal(new Set(blanes.warehouses.map((w) => w.name)).size, blanes.warehouses.length);
 });
 
 test('minimums count each ambulance once and round central safety upward', () => {

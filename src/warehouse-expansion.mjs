@@ -14,7 +14,7 @@ export const STAGED_WAREHOUSE_DEPLOYMENTS = ['Figueres', 'Girona', 'Blanes'].map
     name, kind: name === zone ? 'central' : 'subwarehouse',
     unitCount: stockUnits.filter(([unit, town]) => !unit.startsWith('SUPERVISOR_') && town === name).length,
   }));
-  return {
+  const deployment = {
     lot: DEFAULT_STOCK_LOT, zone, enabled: false, initializeRpc: null,
     safetyRpc: 'set_expansion_safety_percentages',
     openingQuantity: 1000, safetyPercentage: 30, warehouses,
@@ -23,6 +23,25 @@ export const STAGED_WAREHOUSE_DEPLOYMENTS = ['Figueres', 'Girona', 'Blanes'].map
       warehouses.find((w) => w.name === (unit.startsWith('SUPERVISOR_') ? zone : town)).id,
     ])),
   };
+
+  // Pineda de Mar is one population with two physical stock points. Keep the
+  // population unchanged for reports, but expose the two warehouses separately
+  // so G443/G445 and G444 can consume from their real location.
+  if (zone === 'Blanes') {
+    const pineda = deployment.warehouses.find((w) => w.id === 'lot5_blanes_pineda_de_mar');
+    if (!pineda) throw new Error('Missing Pineda de Mar warehouse');
+    const pineda1 = { ...pineda, id: 'lot5_blanes_pineda_de_mar_1', name: 'Pineda G443/G445', unitCount: 2 };
+    const pineda2 = { ...pineda, id: 'lot5_blanes_pineda_de_mar_2', name: 'Pineda G444', unitCount: 1 };
+    deployment.warehouses = deployment.warehouses.flatMap((w) =>
+      w.id === pineda.id ? [pineda1, pineda2] : [w]);
+    deployment.unitAssignments = {
+      ...deployment.unitAssignments,
+      G443: pineda1.id,
+      G445: pineda1.id,
+      G444: pineda2.id,
+    };
+  }
+  return deployment;
 });
 
 export function planOpeningInventory(config, baseMinimums, materials, existing = []) {
