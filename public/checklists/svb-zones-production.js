@@ -1,18 +1,18 @@
-import{SVB_LEFT_WALL_SECTIONS as leftSections,sectionStatus,leftRequiredSections,pinSvbLeftVersion}from"./svb-left-wall-data.js?v=330";
-import{unitSvbFrontSections,frontSectionStatus,frontRequiredSections}from"./svb-front-wall-data.js?v=330";
-import{SVB_RIGHT_ZONE_SECTIONS as rightSections,rightZoneStatus}from"./svb-right-zone-data.js?v=330";
-import{svbGuardStatus,svbGuardLabel}from"./svb-guard-window.js?v=330";
-import{SVB_DOOR_SECTIONS as doorSections,doorSectionStatus,doorRequired}from"./svb-door-data.js?v=330";
-import{cabinStatus}from"./svb-cabin-data.js?v=330";
-import{readSvbVehicleAssignment,writeSvbVehicleAssignment}from"./svb-vehicle-assignment.js?v=330";
-import { installSvbSendReminder, svbAnswerSnapshot, svbReviewComplete, rememberSvbSubmission, svbSentSnapshotKey } from './svb-send-reminder.js?v=330';
-import { checklistFingerprint } from './checklist-send-reminder.js?v=330';
-import {unitSvbRightSections} from './svb-template.js?v=330';
-import {readChecklistPending,beginChecklistAttempt,failChecklistAttempt,confirmChecklistAttempt,checklistPendingText,checklistPendingLabel,showChecklistPendingDialog} from './checklist-pending.js?v=330';
+import{SVB_LEFT_WALL_SECTIONS as leftSections,sectionStatus,leftRequiredSections,pinSvbLeftVersion}from"./svb-left-wall-data.js?v=331";
+import{unitSvbFrontSections,frontSectionStatus,frontRequiredSections}from"./svb-front-wall-data.js?v=331";
+import{SVB_RIGHT_ZONE_SECTIONS as rightSections,rightZoneStatus}from"./svb-right-zone-data.js?v=331";
+import{svbGuardStatus,svbGuardLabel}from"./svb-guard-window.js?v=331";
+import{SVB_DOOR_SECTIONS as doorSections,doorSectionStatus,doorRequired}from"./svb-door-data.js?v=331";
+import{cabinStatus}from"./svb-cabin-data.js?v=331";
+import{readSvbVehicleAssignment,writeSvbVehicleAssignment}from"./svb-vehicle-assignment.js?v=331";
+import { installSvbSendReminder, svbAnswerSnapshot, svbReviewComplete, rememberSvbSubmission, svbSentSnapshotKey } from './svb-send-reminder.js?v=331';
+import { checklistFingerprint } from './checklist-send-reminder.js?v=331';
+import {unitSvbRightSections} from './svb-template.js?v=331';
+import {readChecklistPending,beginChecklistAttempt,failChecklistAttempt,confirmChecklistAttempt,checklistPendingText,checklistPendingLabel,showChecklistPendingDialog} from './checklist-pending.js?v=331';
 let submitting = false;
-import {withRequestDeadline,REQUEST_TIMEOUT_MESSAGE} from './request-deadline.js?v=330';
+import {withRequestDeadline,REQUEST_TIMEOUT_MESSAGE} from './request-deadline.js?v=331';
 
-document.querySelector(".head h1 small").textContent="v330";
+document.querySelector(".head h1 small").textContent="v331";
 
 // Retain the existing controls/handlers while making the send action prominent.
 const fixedPanel=document.createElement('section'),scrollPanel=document.createElement('section');

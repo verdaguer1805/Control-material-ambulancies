@@ -49,14 +49,14 @@ export const SUPERVISIONS = {
     'G467': 'Roses',
     'G468': 'Llançà',
     'G469': "L'Escala",
-    'G433': "La Bisbal d'Empordà",
-    'G434': 'Torroella de Montgrí/Estartit',
-    'G437': 'Torroella de Montgrí/Estartit',
     'G306': 'Figueres',
-    'G303': "La Bisbal d'Empordà",
     'SUPERVISOR_FIGUERES': 'Material supervisor'
   },
   'Girona': {
+    'G433': "La Bisbal d'Empordà",
+    'G434': 'Torroella de Montgrí/Estartit',
+    'G437': 'Torroella de Montgrí/Estartit',
+    'G303': "La Bisbal d'Empordà",
     'SL50': 'Girona',
     'G213': 'Palamós',
     'G202': 'Llagostera',

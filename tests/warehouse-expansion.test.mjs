@@ -4,8 +4,8 @@ import { STAGED_WAREHOUSE_DEPLOYMENTS as configs, planOpeningInventory } from '.
 import { DEFAULT_STOCK_LOT, getWarehouseScope } from '../src/warehouse-config.mjs';
 
 test('validated zones count only stock-supplied ambulances and keep three supervisor assignments', () => {
-  assert.deepEqual(configs.map(c => c.warehouses.reduce((n, w) => n + w.unitCount, 0)), [14, 17, 18]);
-  assert.deepEqual(configs.map(c => c.warehouses.length - 1), [9, 9, 10]);
+  assert.deepEqual(configs.map(c => c.warehouses.reduce((n, w) => n + w.unitCount, 0)), [11, 20, 18]);
+  assert.deepEqual(configs.map(c => c.warehouses.length - 1), [7, 11, 10]);
   const assignments = configs.flatMap(c => Object.keys(c.unitAssignments));
   assert.equal(assignments.length, 52);
   assert.equal(new Set(assignments).size, 52);

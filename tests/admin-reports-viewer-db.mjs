@@ -42,10 +42,32 @@ try{
  await actor(owner);assert.equal(await scalar('select configure_reports_viewer_code($1)',['DemoReports1']),true);
  await actor(viewer);assert.equal((await scalar('select open_admin_access_session($1)',['wrong'])).authorized,false);
  const session=await scalar('select open_admin_access_session($1)',['DemoReports1']);assert.equal(session.authorized,true);assert.equal(session.role,'reports_viewer');assert.equal(session.display_name,'SOTS-CAP PICORNELL');
- for(const lot of ['Lot A','Lot B'])for(const zone of ['Olot','Girona','Blanes','Figueres']){
+ // Reproduce the later BP integration against the actual BP report source.
+ const bpSource=fs.readFileSync(new URL('../sql/bp-production-v1.sql',import.meta.url),'utf8');
+ const bpDefinition=bpSource.match(/create or replace function public\.get_bp_checklists_report\([\s\S]*?end \$\$;/)[0];
+ await db.exec(`create table bp_checklist_submissions(id text,lot text,zone text,unit text,guard_started_at timestamptz);
+ insert into bp_checklist_submissions values('keep','Lot 5','Olot','BP52','2026-11-01T10:00:00Z');`);
+ await db.exec(bpDefinition);
+ await assert.rejects(scalar("select get_bp_checklists_report('Lot 5','Olot','2026-11-01','2026-11-02')"),/ADMIN_ZONE_ACCESS_DENIED/);
+ const bpBefore=await scalar("select pg_get_functiondef('public.get_bp_checklists_report(text,text,date,date)'::regprocedure)");
+ const sessionsBefore=(await db.query('select * from admin_access_sessions order by user_id')).rows;
+ const bpFix=fs.readFileSync(new URL('../sql/admin-reports-viewer-bp-v1.sql',import.meta.url),'utf8');
+ await db.exec(bpFix);await db.exec(bpFix);
+ assert.equal(await scalar("select pg_get_functiondef('public.get_bp_checklists_report(text,text,date,date)'::regprocedure)"),bpBefore.replace('public.admin_can_access_zone(p_zone)','public.admin_can_read_reports_zone(p_zone)'));
+ assert.equal(await scalar("select pg_get_functiondef('public.admin_can_access_zone(text)'::regprocedure)"),stockBefore);
+ assert.deepEqual((await db.query('select * from admin_access_sessions order by user_id')).rows,sessionsBefore);
+ assert.equal((await scalar("select get_bp_checklists_report('Lot 5','Olot','2026-11-01','2026-11-02')"))[0].id,'keep');
+ assert.deepEqual(await scalar("select get_bp_checklists_report('Lot 7','Olot','2026-11-01','2026-11-02')"),[]);
+ assert.deepEqual(await scalar("select get_bp_checklists_report('Lot 5','Olot','2026-11-02','2026-11-03')"),[]);
+ await assert.rejects(scalar("select get_bp_checklists_report('Lot 5','Olot','2026-11-02','2026-11-01')"),/INVALID_REPORT_SCOPE/);
+ await db.exec('set role authenticated');
+ assert.equal((await scalar("select get_bp_checklists_report('Lot 5','Olot','2026-11-01','2026-11-02')")).length,1);
+ await db.exec('reset role');
+ for(const lot of ['Lot 5','Lot 7','Lot 10'])for(const zone of ['Olot','Girona','Blanes','Figueres','Future zone']){
   assert.equal(await scalar('select admin_can_access_zone($1)',[zone]),false);
   for(const name of ['get_admin_report_data','get_tsnu_report_data','get_vehicle_audits_report','get_auditor_consumption_report'])assert.equal((await scalar(`select ${name}($1,$2,$3,$4)`,[lot,zone,'2026-11-01','2026-11-02'])).read_only,true);
   assert.equal((await scalar('select get_unit_inoperability_report($1,$2,$3,$4)',[lot,zone,'2026-11-01','2026-11-02'])).plate,'0879NLG');
+  assert.ok(Array.isArray(await scalar('select get_bp_checklists_report($1,$2,$3,$4)',[lot,zone,'2026-11-01','2026-11-02'])));
   await assert.rejects(scalar('select fake_stock_write($1)',[zone]),/STOCK_DENIED/);
  }
  await assert.rejects(scalar('select fake_manage_devices()'),/MANAGEMENT_DENIED/);
@@ -54,7 +76,12 @@ try{
  assert.equal(await scalar('select quantity from warehouse_inventory'),39);
  await db.query('update admin_access_sessions set expires_at=now()-interval \'1 hour\' where user_id=$1',[viewer]);
  await assert.rejects(scalar('select get_admin_report_data($1,$2,$3,$4)',['Lot A','Olot','2026-11-01','2026-11-02']),/REPORT_DENIED/);
+ await assert.rejects(scalar("select get_bp_checklists_report('Lot 5','Olot','2026-11-01','2026-11-02')"),/ADMIN_ZONE_ACCESS_DENIED/);
+ await actor('');
+ await assert.rejects(scalar("select get_bp_checklists_report('Lot 5','Olot','2026-11-01','2026-11-02')"),/ADMIN_ZONE_ACCESS_DENIED/);
  await actor(sup);assert.equal(await scalar('select admin_can_access_zone($1)',['Olot']),true);assert.equal(await scalar('select admin_can_access_zone($1)',['Blanes']),false);
+ assert.equal((await scalar("select get_bp_checklists_report('Lot 5','Olot','2026-11-01','2026-11-02')")).length,1);
+ await assert.rejects(scalar("select get_bp_checklists_report('Lot 5','Blanes','2026-11-01','2026-11-02')"),/ADMIN_ZONE_ACCESS_DENIED/);
  await actor(owner);assert.equal(await scalar('select admin_can_access_zone($1)',['Blanes']),true);assert.equal(await scalar('select count(*)::int from admin_access_sessions where user_id=$1',[owner]),1);
  console.log('Reports-only admin DB: PASS · same login, all report RPCs, no stock/devices/code management, RLS, expiry, existing owner/supervisor scopes unchanged.');
 }catch(error){console.error(error.message,error.where||'');process.exitCode=1;}finally{await db.close();}

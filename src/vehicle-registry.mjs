@@ -4,3 +4,8 @@ export const VEHICLE_REGISTRY = [{"lot":"Lot 5 · Girona - Alt Maresme","zone":"
 
 export function fleetForLot(lot) { return VEHICLE_REGISTRY.filter(row => row.lot === lot); }
 export function vehicleFromRegistry(lot, vehicle) { return VEHICLE_REGISTRY.find(row => row.lot === lot && row.vehicle === String(vehicle).trim()) || null; }
+
+// Zone migration: these active units now belong to Girona while keeping their base/locality.
+for (const row of VEHICLE_REGISTRY) {
+  if (['G303', 'G433', 'G434', 'G437'].includes(row.unit)) row.zone = 'Girona';
+}
