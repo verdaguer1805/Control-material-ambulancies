@@ -24,6 +24,27 @@ export const STAGED_WAREHOUSE_DEPLOYMENTS = ['Figueres', 'Girona', 'Blanes'].map
     ])),
   };
 
+  // La Bisbal and Torroella were moved from Figueres to Girona in Supabase
+  // without changing their warehouse IDs, so keep those IDs as the canonical
+  // database keys.  Re-generating them from the new zone would make the stock
+  // screen query empty warehouses and display zero quantities/minimums.
+  if (zone === 'Girona') {
+    const legacyIds = new Map([
+      ["La Bisbal d'Empordà", 'lot5_figueres_la_bisbal_d_emporda'],
+      ['Torroella de Montgrí/Estartit', 'lot5_figueres_torroella_de_montgri_estartit'],
+    ]);
+    deployment.warehouses = deployment.warehouses.map((warehouse) => ({
+      ...warehouse,
+      id: legacyIds.get(warehouse.name) || warehouse.id,
+    }));
+    const warehouseIdByName = new Map(deployment.warehouses.map((warehouse) => [warehouse.name, warehouse.id]));
+    deployment.unitAssignments = Object.fromEntries(stockUnits.map(([unit, town]) => {
+      const warehouseName = unit.startsWith('SUPERVISOR_') ? zone : town;
+      const assignmentKey = unit.startsWith('SUPERVISOR_') ? `Material Supervisor · ${zone}` : unit;
+      return [assignmentKey, warehouseIdByName.get(warehouseName)];
+    }));
+  }
+
   // Pineda de Mar is one population with two physical stock points. Keep the
   // population unchanged for reports, but expose the two warehouses separately
   // so G443/G445 and G444 can consume from their real location.

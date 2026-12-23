@@ -28,6 +28,15 @@ test('Pineda de Mar keeps one population with two physical warehouses', () => {
   assert.equal(new Set(blanes.warehouses.map((w) => w.name)).size, blanes.warehouses.length);
 });
 
+test('Girona keeps the existing database IDs for moved La Bisbal and Torroella stock', () => {
+  const girona = configs.find((c) => c.zone === 'Girona');
+  assert.equal(girona.warehouses.find((w) => w.name === "La Bisbal d'Empordà").id, 'lot5_figueres_la_bisbal_d_emporda');
+  assert.equal(girona.warehouses.find((w) => w.name === 'Torroella de Montgrí/Estartit').id, 'lot5_figueres_torroella_de_montgri_estartit');
+  assert.equal(girona.unitAssignments.G433, 'lot5_figueres_la_bisbal_d_emporda');
+  assert.equal(girona.unitAssignments.G434, 'lot5_figueres_torroella_de_montgri_estartit');
+  assert.equal(girona.unitAssignments.G437, 'lot5_figueres_torroella_de_montgri_estartit');
+});
+
 test('minimums count each ambulance once and round central safety upward', () => {
   for (const c of configs) {
     const rows = planOpeningInventory(c, { Test: 3 }, ['Test']);
